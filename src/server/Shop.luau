@@ -1,0 +1,125 @@
+--!strict
+-- Chest opening, equipping, unlocking zones and travelling between them.
+-- Every request is checked here; the client's word is never trusted.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Roll = require(ReplicatedStorage.Shared.Roll)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Zones = require(ReplicatedStorage.Shared.Zones)
+local PlayerData = require(script.Parent.PlayerData)
+local Remotes = require(script.Parent.Remotes)
+local World = require(script.Parent.World)
+
+type ChestResult = Types.ChestResult
+type ActionResult = Types.ActionResult
+
+local rng = Random.new()
+local opening: { [Player]: boolean } = {}
+
+local function openChest(player: Player): ChestResult
+	local data = PlayerData.get(player)
+	if not data then
+		return { ok = false, reason = "Laddar fortfarande din data." }
+	end
+	if opening[player] then
+		return { ok = false, reason = "Vänta lite." }
+	end
+	if data.coins < Config.ChestPrice then
+		return { ok = false, reason = `Du behöver {Config.ChestPrice} mynt.` }
+	end
+
+	opening[player] = true
+	data.coins -= Config.ChestPrice
+
+	local rarity = Roll.weighted(Config.ChestOdds, rng)
+	local candidates = {}
+	for _, item in Items.List do
+		if item.inChest and item.rarity == rarity then
+			table.insert(candidates, item)
+		end
+	end
+	local item = Roll.pick(candidates, rng)
+
+	local duplicate = data.owned[item.id] == true
+	local refund = 0
+	if duplicate then
+		refund = Config.DuplicateRefund[item.rarity] or 0
+		data.coins += refund
+	else
+		data.owned[item.id] = true
+	end
+	PlayerData.changed(player)
+
+	-- Short cooldown so the roll animation can't be spammed.
+	task.delay(1, function()
+		opening[player] = nil
+	end)
+
+	return { ok = true, itemId = item.id, duplicate = duplicate, refund = refund }
+end
+
+local function equip(player: Player, itemId: unknown): ActionResult
+	local data = PlayerData.get(player)
+	if not data or typeof(itemId) ~= "string" then
+		return { ok = false, reason = "Ogiltigt." }
+	end
+	local item = Items.ById[itemId]
+	if not item or not data.owned[itemId] then
+		return { ok = false, reason = "Du äger inte den." }
+	end
+	if item.kind == "Rod" then
+		data.rod = itemId
+	else
+		data.lure = itemId
+	end
+	PlayerData.changed(player)
+	return { ok = true }
+end
+
+local function unlockZone(player: Player, zoneId: unknown): ActionResult
+	local data = PlayerData.get(player)
+	if not data or typeof(zoneId) ~= "string" then
+		return { ok = false, reason = "Ogiltigt." }
+	end
+	local zone = Zones.ById[zoneId]
+	if not zone then
+		return { ok = false, reason = "Okänd zon." }
+	end
+	if data.zones[zoneId] then
+		return { ok = false, reason = "Redan upplåst." }
+	end
+	if data.coins < zone.price then
+		return { ok = false, reason = `Du behöver {zone.price} mynt.` }
+	end
+	data.coins -= zone.price
+	data.zones[zoneId] = true
+	PlayerData.changed(player)
+	return { ok = true }
+end
+
+local function travel(player: Player, zoneId: unknown): ActionResult
+	local data = PlayerData.get(player)
+	if not data or typeof(zoneId) ~= "string" or not data.zones[zoneId] then
+		return { ok = false, reason = "Zonen är inte upplåst." }
+	end
+	local arrival = World.arrival(zoneId)
+	local character = player.Character
+	if not arrival or not character then
+		return { ok = false, reason = "Kan inte resa just nu." }
+	end
+	character:PivotTo(CFrame.new(arrival))
+	return { ok = true }
+end
+
+local Shop = {}
+
+function Shop.start()
+	Remotes.OpenChest.OnServerInvoke = openChest
+	Remotes.Equip.OnServerInvoke = equip
+	Remotes.UnlockZone.OnServerInvoke = unlockZone
+	Remotes.Travel.OnServerInvoke = travel
+end
+
+return Shop

@@ -1,0 +1,179 @@
+--!strict
+-- Small helpers for building the interface in code.
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local Ui = {}
+
+Ui.Colors = {
+	Panel = Color3.fromRGB(28, 36, 52),
+	Card = Color3.fromRGB(42, 52, 72),
+	Text = Color3.fromRGB(240, 244, 250),
+	Muted = Color3.fromRGB(160, 172, 195),
+	Accent = Color3.fromRGB(60, 170, 255),
+	Good = Color3.fromRGB(90, 210, 110),
+	Bad = Color3.fromRGB(240, 80, 80),
+	Gold = Color3.fromRGB(255, 200, 60),
+}
+
+-- Creates an instance, sets properties and parents children.
+function Ui.new(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className) :: any
+	for key, value in props do
+		if key ~= "Parent" then
+			instance[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+
+function Ui.corner(radius: number?): UICorner
+	return Ui.new("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
+end
+
+function Ui.padding(px: number): UIPadding
+	local p = UDim.new(0, px)
+	return Ui.new("UIPadding", { PaddingTop = p, PaddingBottom = p, PaddingLeft = p, PaddingRight = p })
+end
+
+function Ui.label(props: { [string]: any }): TextLabel
+	local defaults: { [string]: any } = {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Ui.Colors.Text,
+		TextScaled = true,
+	}
+	for k, v in props do
+		defaults[k] = v
+	end
+	return Ui.new("TextLabel", defaults)
+end
+
+function Ui.button(text: string, color: Color3, props: { [string]: any }): TextButton
+	local all: { [string]: any } = {
+		Text = text,
+		BackgroundColor3 = color,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextScaled = true,
+		AutoButtonColor = true,
+	}
+	for k, v in props do
+		all[k] = v
+	end
+	return Ui.new("TextButton", all, { Ui.corner(8), Ui.padding(6) })
+end
+
+local screen: ScreenGui = Ui.new("ScreenGui", {
+	Name = "FishingUi",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
+})
+Ui.Screen = screen
+
+-- Panels: only one is open at a time.
+local panels: { Frame } = {}
+
+export type Panel = {
+	frame: Frame,
+	content: Frame,
+}
+
+function Ui.panel(title: string, size: UDim2): Panel
+	local frame: Frame = Ui.new("Frame", {
+		Name = title,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = size,
+		BackgroundColor3 = Ui.Colors.Panel,
+		Visible = false,
+		Parent = screen,
+	}, { Ui.corner(14), Ui.padding(14) })
+	Ui.label({
+		Text = title,
+		Size = UDim2.new(1, -50, 0, 32),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = frame,
+	})
+	local close = Ui.button("X", Ui.Colors.Bad, {
+		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.new(1, -32, 0, 0),
+		Parent = frame,
+	})
+	close.Activated:Connect(function()
+		frame.Visible = false
+	end)
+	local content: Frame = Ui.new("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 44),
+		Size = UDim2.new(1, 0, 1, -44),
+		Parent = frame,
+	})
+	table.insert(panels, frame)
+	return { frame = frame, content = content }
+end
+
+function Ui.toggle(frame: Frame)
+	local show = not frame.Visible
+	for _, other in panels do
+		other.Visible = false
+	end
+	frame.Visible = show
+end
+
+-- A message at the top of the screen that fades away.
+local toastHolder: Frame = Ui.new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 70),
+	Size = UDim2.fromOffset(520, 200),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, {
+	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+})
+
+function Ui.toast(text: string, color: Color3?, seconds: number?)
+	local label = Ui.label({
+		Text = text,
+		Size = UDim2.new(1, 0, 0, 36),
+		TextColor3 = color or Ui.Colors.Text,
+		TextStrokeTransparency = 0.4,
+		Parent = toastHolder,
+	})
+	task.delay(seconds or 2.5, function()
+		local fade =
+			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		fade:Play()
+		fade.Completed:Wait()
+		label:Destroy()
+	end)
+end
+
+-- A card showing one rod or lure, framed in its rarity colour.
+function Ui.itemCard(name: string, sub: string, rarityColor: Color3, size: UDim2): Frame
+	return Ui.new("Frame", {
+		Size = size,
+		BackgroundColor3 = Ui.Colors.Card,
+	}, {
+		Ui.corner(8),
+		Ui.new("UIStroke", { Color = rarityColor, Thickness = 3 }),
+		Ui.label({ Text = name, Size = UDim2.new(1, -8, 0.5, 0), Position = UDim2.new(0, 4, 0.12, 0) }),
+		Ui.label({
+			Text = sub,
+			Font = Enum.Font.Gotham,
+			TextColor3 = rarityColor,
+			Size = UDim2.new(1, -8, 0.25, 0),
+			Position = UDim2.new(0, 4, 0.65, 0),
+		}),
+	})
+end
+
+return Ui
