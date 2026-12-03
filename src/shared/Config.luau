@@ -15,7 +15,7 @@ return {
 	SizeMin = 0.8,
 	SizeMax = 1.5,
 
-	ChestPrice = 500,
+	ChestPrice = 0, -- TODO: back to 500 after testing
 	-- Chance per rarity (in percent) when opening a chest. Must add up to 100.
 	ChestOdds = {
 		Common = 60,
