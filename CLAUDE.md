@@ -34,7 +34,9 @@ Spelet byggs helt härifrån. Koden ligger i filer, Rojo synkar den till Roblox 
 ## Starta en arbetsdag
 
 ```powershell
-rojo serve
+.\dev.ps1
 ```
 
-Första gången, efter att Studio installerats: `rojo plugin install`. Öppna sedan Studio, anslut Rojo-pluginet, och kontrollera att Studio MCP är på (Assistant → ... → Manage MCP Servers).
+Skriptet bygger `game.rbxl` från `src/`, öppnar den i Studio och kör `rojo serve`. Koden i Studio är alltså aktuell direkt, och med Connect i Rojo-pluginet synkas ändringar medan man kodar. `game.rbxl` byggs om varje gång: det som bara sparats i Studio försvinner, så allt ska ligga i `src/`.
+
+Första gången, efter att Studio installerats: `rojo plugin install`. Kontrollera att Studio MCP är på (Assistant → ... → Manage MCP Servers).
