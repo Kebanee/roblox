@@ -8,8 +8,18 @@ Ett fiskespel med flera zoner. Du fiskar och får mynt och poäng efter vad du f
 
 1. Utrusta spöet (verktyget i hotbaren) och klicka för att kasta.
 2. Vänta tills fisken nappar. Hur lång tid det tar beror på spöet.
-3. Fisken fångas: du får **mynt** (att spendera) och lika många **poäng** (sparas, syns på topplistan).
-4. Köp kistor och nya zoner för mynten, och fiska bättre.
+3. Klicka när fisken nappar på riktigt för att få upp den.
+4. Fisken fångas: du får **mynt** (att spendera) och lika många **poäng** (sparas, syns på topplistan).
+5. Köp kistor och nya zoner för mynten, och fiska bättre.
+
+## Ett kast
+
+- Spöet svingas och flötet flyger ut i en båge med en lina till spötoppen. Det plaskar när det landar.
+- Medan du väntar guppar flötet. Ibland nafsar en fisk: flötet rycker till och det plaskar lite. Det är inte ett napp.
+- När fisken nappar dras flötet ner och ryckar, ett gult **!** syns och det plaskar mer. Du har 1,2 sekunder (`HookWindow`) på dig att klicka.
+- Klickar du för tidigt simmar fisken iväg. Klickar du för sent sliter den sig. I båda fallen är kastet över.
+- Vid fångst hoppar ett klot i fiskens raritetsfärg upp ur vattnet till dig.
+- Lägger du undan spöet avbryts kastet.
 
 ## Raritet
 
@@ -42,11 +52,11 @@ Varje zon har egna fiskar, en eller två per raritet. En fångad fisk är värd:
 - Tur fungerar så här: varje raritetsnivå väger (1 + tur)^nivå gånger mer. Common är nivå 0.
 - Alla börjar med Bambuspöet och utan bete. Utrustade spön och beten kan bytas i förrådet.
 
-## Kistan
+## Kistorna
 
-- Fiskekistan kostar 500 mynt och innehåller både spön och beten.
+- Det finns två kistor: **Spökistan** (bara spön, 500 mynt) och **Betekistan** (bara beten, 400 mynt). Under testning är båda gratis.
 - Oddsen syns i spelet: Common 60 %, Rare 25 %, Epic 10 %, Legendary 4 %, Mythical 1 %.
-- Först slumpas raritet, sedan ett föremål av den rariteten.
+- Först slumpas raritet, sedan ett föremål av den rariteten i den kistans sort.
 - Har du redan föremålet får du mynt tillbaka i stället (dubblettersättning per raritet).
 - Rullningen: en remsa med föremål glider förbi och saktar in. Servern avgör vinsten innan remsan visas.
 - Kistor köps bara för mynt, inte för Robux.
@@ -54,7 +64,8 @@ Varje zon har egna fiskar, en eller två per raritet. En fångad fisk är värd:
 ## Kontroller
 
 - Klicka med spöet för att kasta.
-- Knappar på skärmen: **Kista**, **Förråd** och **Zoner**.
+- Klicka igen när fisken nappar.
+- Knappar på skärmen: **Kistor**, **Förråd** och **Zoner**.
 
 ## Sparning
 
@@ -62,7 +73,7 @@ Mynt, poäng, föremål, utrustning och upplåsta zoner sparas i DataStore. I St
 
 ## Senare idéer (inte byggt)
 
-- Ett minispel när fisken nappar
+- Ett minispel för att veva in fisken efter kroken
 - Fiskeindex/samling
 - Fler kistor per zon
 - Väder eller event

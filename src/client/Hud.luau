@@ -1,8 +1,6 @@
 --!strict
 -- Coins and points in the corner, and the buttons that open the panels.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -43,7 +41,7 @@ function Hud.build(panels: { chest: Frame, inventory: Frame, zones: Frame })
 			Ui.toggle(frame)
 		end)
 	end
-	add(`Kista ({Config.ChestPrice})`, Color3.fromRGB(200, 130, 30), panels.chest)
+	add("Kistor", Color3.fromRGB(200, 130, 30), panels.chest)
 	add("Förråd", Ui.Colors.Accent, panels.inventory)
 	add("Zoner", Color3.fromRGB(60, 160, 120), panels.zones)
 end

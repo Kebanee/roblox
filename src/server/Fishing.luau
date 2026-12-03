@@ -1,7 +1,8 @@
 --!strict
 -- Gives every character a rod and runs a cast from click to catch.
--- The client only asks to cast; the server checks where the player stands,
--- waits for the bite, rolls the fish and pays out.
+-- Flow: Cast (bobber goes out) -> wait -> Bite event -> the player clicks
+-- (Hook) within Config.HookWindow -> catch. Clicking before the bite, or
+-- too late, loses the fish. The server owns every step and all timing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -16,17 +17,42 @@ local Remotes = require(script.Parent.Remotes)
 local World = require(script.Parent.World)
 
 type CastResult = Types.CastResult
+type CatchResult = Types.CatchResult
 
 local TOOL_NAME = "Fiskespö"
+-- Extra seconds on top of HookWindow for the click to reach the server.
+local LATENCY_GRACE = 0.4
+
+type Cast = {
+	token: number,
+	bobber: Part,
+	zone: Zones.Zone,
+	luck: number,
+	valueBonus: number,
+	biteTime: number?,
+}
 
 local rng = Random.new()
-local casting: { [Player]: boolean } = {}
+local casts: { [Player]: Cast } = {}
+local nextToken = 0
 
-local function makeRod(): Tool
+local function endCast(player: Player, reason: string?)
+	local active = casts[player]
+	if not active then
+		return
+	end
+	casts[player] = nil
+	active.bobber:Destroy()
+	if reason then
+		Remotes.CastEnded:FireClient(player, reason)
+	end
+end
+
+local function makeRod(player: Player): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
-	tool.ToolTip = "Klicka för att kasta"
+	tool.ToolTip = "Klicka för att kasta, klicka igen när fisken nappar"
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.3, 0.3, 7)
@@ -35,8 +61,16 @@ local function makeRod(): Tool
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
+	-- The line runs from here to the bobber.
+	local tip = Instance.new("Attachment")
+	tip.Name = "Tip"
+	tip.Position = Vector3.new(0, 0, -3.5)
+	tip.Parent = handle
 	-- Hold it near one end, tip up and forward.
 	tool.Grip = CFrame.new(0, 0, 2.5) * CFrame.Angles(math.rad(-30), 0, 0)
+	tool.Unequipped:Connect(function()
+		endCast(player, "Du lade undan spöet.")
+	end)
 	return tool
 end
 
@@ -46,20 +80,34 @@ local function giveRod(player: Player)
 	if backpack:FindFirstChild(TOOL_NAME) or (character and character:FindFirstChild(TOOL_NAME)) then
 		return
 	end
-	makeRod().Parent = backpack
+	makeRod(player).Parent = backpack
 end
 
-local function makeBobber(position: Vector3): Part
+-- The bobber and the line to the rod tip. Everyone sees them; the owner's
+-- client animates the bobber locally.
+local function makeBobber(player: Player, position: Vector3, tip: Attachment): Part
 	local bobber = Instance.new("Part")
-	bobber.Name = "Bobber"
+	bobber.Name = `Bobber_{player.UserId}`
 	bobber.Shape = Enum.PartType.Ball
-	bobber.Size = Vector3.new(1, 1, 1)
+	bobber.Size = Vector3.new(0.8, 0.8, 0.8)
 	bobber.Color = Color3.fromRGB(230, 40, 40)
 	bobber.Material = Enum.Material.SmoothPlastic
 	bobber.Anchored = true
 	bobber.CanCollide = false
 	bobber.CanQuery = false
 	bobber.Position = position
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Line"
+	attachment.Parent = bobber
+	local line = Instance.new("Beam")
+	line.Attachment0 = tip
+	line.Attachment1 = attachment
+	line.Width0 = 0.04
+	line.Width1 = 0.04
+	line.FaceCamera = true
+	line.Color = ColorSequence.new(Color3.fromRGB(235, 235, 235))
+	line.LightEmission = 0.3
+	line.Parent = bobber
 	bobber.Parent = Workspace
 	return bobber
 end
@@ -73,15 +121,14 @@ local function cast(player: Player): CastResult
 	if not data then
 		return fail("Laddar fortfarande din data.")
 	end
-	if casting[player] then
+	if casts[player] then
 		return fail("Du fiskar redan.")
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
-		return fail("Ingen gubbe.")
-	end
-	if not (character :: Model):FindFirstChild(TOOL_NAME) then
+	local tool = character and character:FindFirstChild(TOOL_NAME)
+	local tip = tool and tool:FindFirstChild("Tip", true) :: Attachment?
+	if not root or not tip then
 		return fail("Håll i spöet.")
 	end
 
@@ -99,7 +146,7 @@ local function cast(player: Player): CastResult
 		return fail("Titta mot vattnet.")
 	end
 	local target = root.Position + flat.Unit * Config.CastDistance
-	target = Vector3.new(target.X, World.WaterLevel + 0.3, target.Z)
+	target = Vector3.new(target.X, World.WaterLevel + 0.2, target.Z)
 	local fromCenter = Vector3.new(target.X - zone.position.X, 0, target.Z - zone.position.Z).Magnitude
 	if fromCenter <= Zones.IslandRadius + 1 then
 		return fail("Gå närmare vattnet och titta ut mot det.")
@@ -107,23 +154,58 @@ local function cast(player: Player): CastResult
 
 	local rod = Items.ById[data.rod]
 	local lure = Items.ById[data.lure]
-	local luck = rod.luck + (if lure then lure.luck else 0)
-	local valueBonus = if lure then lure.value else 1
 
-	casting[player] = true
-	local bobber = makeBobber(target)
+	nextToken += 1
+	local token = nextToken
+	casts[player] = {
+		token = token,
+		bobber = makeBobber(player, target, tip :: Attachment),
+		zone = zone,
+		luck = rod.luck + (if lure then lure.luck else 0),
+		valueBonus = if lure then lure.value else 1,
+	}
+
 	local wait = rng:NextNumber(Config.BiteTimeMin, Config.BiteTimeMax) * rod.speed
-	task.wait(wait)
-	bobber:Destroy()
-	casting[player] = nil
+	task.delay(wait, function()
+		local active = casts[player]
+		if not active or active.token ~= token then
+			return -- the cast already ended
+		end
+		active.biteTime = os.clock()
+		Remotes.Bite:FireClient(player)
+		task.delay(Config.HookWindow + LATENCY_GRACE, function()
+			local still = casts[player]
+			if still and still.token == token then
+				endCast(player, "Fisken slet sig loss. Klicka snabbare när den nappar!")
+			end
+		end)
+	end)
 
-	-- The player may have left while waiting.
-	data = PlayerData.get(player)
-	if not data then
-		return fail("Du lämnade spelet.")
+	return { ok = true, target = target }
+end
+
+local function hook(player: Player): CatchResult
+	local active = casts[player]
+	if not active then
+		return { ok = false, reason = "Du fiskar inte just nu." }
 	end
+	local biteTime = active.biteTime
+	if not biteTime then
+		endCast(player)
+		return { ok = false, reason = "För tidigt! Fisken simmade iväg." }
+	end
+	if os.clock() - biteTime > Config.HookWindow + LATENCY_GRACE then
+		endCast(player)
+		return { ok = false, reason = "För sent! Fisken slet sig loss." }
+	end
+	endCast(player)
 
-	local rarity = Roll.weighted(Roll.fishWeights(luck), rng)
+	local data = PlayerData.get(player)
+	if not data then
+		return { ok = false, reason = "Ingen data." }
+	end
+	local zone = active.zone
+	local rarity = Roll.weighted(Roll.fishWeights(active.luck), rng)
 	local candidates = {}
 	for _, fish in zone.fish do
 		if fish.rarity == rarity then
@@ -135,7 +217,7 @@ local function cast(player: Player): CastResult
 	end
 	local fish = Roll.pick(candidates, rng)
 	local size = rng:NextNumber(Config.SizeMin, Config.SizeMax)
-	local coins = math.max(1, math.round(fish.value * zone.multiplier * valueBonus * size))
+	local coins = math.max(1, math.round(fish.value * zone.multiplier * active.valueBonus * size))
 
 	data.coins += coins
 	data.points += coins
@@ -148,6 +230,7 @@ local Fishing = {}
 
 function Fishing.start()
 	Remotes.Cast.OnServerInvoke = cast
+	Remotes.Hook.OnServerInvoke = hook
 
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function()
@@ -162,7 +245,7 @@ function Fishing.start()
 		onPlayer(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		casting[player] = nil
+		endCast(player)
 	end)
 end
 

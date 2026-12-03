@@ -18,25 +18,35 @@ type ActionResult = Types.ActionResult
 local rng = Random.new()
 local opening: { [Player]: boolean } = {}
 
-local function openChest(player: Player): ChestResult
+local function findChest(chestId: unknown)
+	for _, chest in Config.Chests do
+		if chest.id == chestId then
+			return chest
+		end
+	end
+	return nil
+end
+
+local function openChest(player: Player, chestId: unknown): ChestResult
 	local data = PlayerData.get(player)
-	if not data then
-		return { ok = false, reason = "Laddar fortfarande din data." }
+	local chest = findChest(chestId)
+	if not data or not chest then
+		return { ok = false, reason = "Ogiltig kista." }
 	end
 	if opening[player] then
 		return { ok = false, reason = "Vänta lite." }
 	end
-	if data.coins < Config.ChestPrice then
-		return { ok = false, reason = `Du behöver {Config.ChestPrice} mynt.` }
+	if data.coins < chest.price then
+		return { ok = false, reason = `Du behöver {chest.price} mynt.` }
 	end
 
 	opening[player] = true
-	data.coins -= Config.ChestPrice
+	data.coins -= chest.price
 
 	local rarity = Roll.weighted(Config.ChestOdds, rng)
 	local candidates = {}
 	for _, item in Items.List do
-		if item.inChest and item.rarity == rarity then
+		if item.inChest and item.kind == chest.kind and item.rarity == rarity then
 			table.insert(candidates, item)
 		end
 	end

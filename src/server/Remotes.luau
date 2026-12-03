@@ -22,6 +22,11 @@ end
 local Remotes = {
 	GetState = fn("GetState"),
 	Cast = fn("Cast"),
+	Hook = fn("Hook"),
+	-- Server to client: the fish bites now, click to hook it.
+	Bite = event("Bite"),
+	-- Server to client: the cast ended without a catch (reason as text).
+	CastEnded = event("CastEnded"),
 	OpenChest = fn("OpenChest"),
 	Equip = fn("Equip"),
 	UnlockZone = fn("UnlockZone"),

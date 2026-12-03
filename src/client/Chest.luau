@@ -1,6 +1,6 @@
 --!strict
--- The chest panel: shows the odds, asks the server to open a chest, then
--- scrolls a strip of items that stops on what the server picked.
+-- The chest panel: pick the rod chest or the lure chest, see the odds, ask the
+-- server to open it, then watch a strip of items stop on what the server picked.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -23,12 +23,13 @@ local KIND_LABEL = { Rod = "Spö", Lure = "Bete" }
 
 local rng = Random.new()
 
--- Items in the chest, grouped by rarity, for filling the strip.
+-- Chest items grouped by "<kind>/<rarity>", for filling the strip.
 local chestItems: { [string]: { Items.Item } } = {}
 for _, item in Items.List do
 	if item.inChest then
-		chestItems[item.rarity] = chestItems[item.rarity] or {}
-		table.insert(chestItems[item.rarity], item)
+		local key = `{item.kind}/{item.rarity}`
+		chestItems[key] = chestItems[key] or {}
+		table.insert(chestItems[key], item)
 	end
 end
 
@@ -40,11 +41,33 @@ end
 local Chest = {}
 
 function Chest.build(): Frame
-	local panel = Ui.panel("Fiskekista", UDim2.fromOffset(680, 400))
+	local panel = Ui.panel("Kistor", UDim2.fromOffset(680, 460))
 	local content = panel.content
+	local chest = Config.Chests[1]
+
+	-- One button per chest; the chosen one is highlighted.
+	local choices: Frame = Ui.new("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundTransparency = 1,
+		Parent = content,
+	}, {
+		Ui.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 12),
+		}),
+	})
+	local choiceButtons: { [string]: TextButton } = {}
+	for _, option in Config.Chests do
+		choiceButtons[option.id] = Ui.button(option.name, Ui.Colors.Card, {
+			Size = UDim2.fromOffset(220, 44),
+			Parent = choices,
+		})
+	end
 
 	-- Odds, as the game design promises players can see them.
 	local odds: Frame = Ui.new("Frame", {
+		Position = UDim2.fromOffset(0, 54),
 		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundTransparency = 1,
 		Parent = content,
@@ -65,7 +88,7 @@ function Chest.build(): Frame
 	end
 
 	local window: Frame = Ui.new("Frame", {
-		Position = UDim2.fromOffset(0, 44),
+		Position = UDim2.fromOffset(0, 92),
 		Size = UDim2.new(1, 0, 0, 130),
 		BackgroundColor3 = Color3.fromRGB(16, 20, 30),
 		ClipsDescendants = true,
@@ -88,13 +111,13 @@ function Chest.build(): Frame
 	})
 
 	local result = Ui.label({
-		Text = "Öppna en kista för att få spön och beten.",
-		Position = UDim2.fromOffset(0, 188),
+		Text = "",
+		Position = UDim2.fromOffset(0, 236),
 		Size = UDim2.new(1, 0, 0, 34),
 		Parent = content,
 	})
 
-	local open = Ui.button(`Öppna ({Config.ChestPrice} mynt)`, Color3.fromRGB(200, 130, 30), {
+	local open = Ui.button("", Color3.fromRGB(200, 130, 30), {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromOffset(260, 52),
@@ -102,12 +125,33 @@ function Chest.build(): Frame
 	})
 
 	local rolling = false
+	local function choose(option: typeof(chest))
+		if rolling then
+			return
+		end
+		chest = option
+		for id, button in choiceButtons do
+			button.BackgroundColor3 = if id == option.id then Ui.Colors.Accent else Ui.Colors.Card
+		end
+		open.Text = `Öppna {option.name} ({option.price} mynt)`
+		result.TextColor3 = Ui.Colors.Text
+		result.Text = if option.kind == "Rod"
+			then "Spön: snabbare napp och mer tur."
+			else "Beten: mer tur och fler mynt per fisk."
+	end
+	for _, option in Config.Chests do
+		choiceButtons[option.id].Activated:Connect(function()
+			choose(option)
+		end)
+	end
+	choose(chest)
+
 	open.Activated:Connect(function()
 		if rolling then
 			return
 		end
 		rolling = true
-		local answer: Types.ChestResult = openRemote:InvokeServer()
+		local answer: Types.ChestResult = openRemote:InvokeServer(chest.id)
 		if not answer.ok or not answer.itemId then
 			Ui.toast(answer.reason or "Det gick inte.", Ui.Colors.Bad)
 			rolling = false
@@ -121,7 +165,7 @@ function Chest.build(): Frame
 			local item = won
 			if i ~= WINNER_INDEX then
 				local rarity = Roll.weighted(Config.ChestOdds, rng)
-				item = Roll.pick(chestItems[rarity], rng)
+				item = Roll.pick(chestItems[`{chest.kind}/{rarity}`], rng)
 			end
 			local c = card(item)
 			c.Position = UDim2.fromOffset((i - 1) * (CARD_WIDTH + GAP), 10)

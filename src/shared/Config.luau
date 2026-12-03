@@ -15,7 +15,15 @@ return {
 	SizeMin = 0.8,
 	SizeMax = 1.5,
 
-	ChestPrice = 0, -- TODO: back to 500 after testing
+	-- Seconds you have to click after the fish bites.
+	HookWindow = 1.2,
+
+	-- One chest per item kind. Ids are sent by the client, so never rename one.
+	-- TODO: prices back to 500 / 400 after testing.
+	Chests = {
+		{ id = "Rod", name = "Spökista", kind = "Rod", price = 0 },
+		{ id = "Lure", name = "Betekista", kind = "Lure", price = 0 },
+	} :: { { id: string, name: string, kind: string, price: number } },
 	-- Chance per rarity (in percent) when opening a chest. Must add up to 100.
 	ChestOdds = {
 		Common = 60,

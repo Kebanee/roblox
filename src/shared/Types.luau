@@ -12,6 +12,13 @@ export type State = {
 export type CastResult = {
 	ok: boolean,
 	reason: string?,
+	-- Where the bobber lands.
+	target: Vector3?,
+}
+
+export type CatchResult = {
+	ok: boolean,
+	reason: string?,
 	fish: string?,
 	rarity: string?,
 	coins: number?,
