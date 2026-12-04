@@ -11,9 +11,12 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Zones = require(ReplicatedStorage.Shared.Zones)
+local Boosts = require(script.Parent.Boosts)
 local PlayerData = require(script.Parent.PlayerData)
 local Remotes = require(script.Parent.Remotes)
+local Rewards = require(script.Parent.Rewards)
 local World = require(script.Parent.World)
 
 type CastResult = Types.CastResult
@@ -22,6 +25,8 @@ type CatchResult = Types.CatchResult
 local TOOL_NAME = "Fiskespö"
 -- Extra seconds on top of HookWindow for the click to reach the server.
 local LATENCY_GRACE = 0.4
+-- How soon after the bite Autofiske lands the fish.
+local AUTO_HOOK_DELAY = 0.5
 
 type Cast = {
 	token: number,
@@ -112,6 +117,8 @@ local function makeBobber(player: Player, position: Vector3, tip: Attachment): P
 	return bobber
 end
 
+local land: (Player, Cast) -> CatchResult
+
 local function fail(reason: string): CastResult
 	return { ok = false, reason = reason }
 end
@@ -173,6 +180,16 @@ local function cast(player: Player): CastResult
 		end
 		active.biteTime = os.clock()
 		Remotes.Bite:FireClient(player)
+		if data.passes.AutoFish then
+			task.delay(AUTO_HOOK_DELAY, function()
+				local still = casts[player]
+				if still and still.token == token then
+					endCast(player)
+					Remotes.Caught:FireClient(player, land(player, still))
+				end
+			end)
+			return
+		end
 		task.delay(Config.HookWindow + LATENCY_GRACE, function()
 			local still = casts[player]
 			if still and still.token == token then
@@ -199,13 +216,17 @@ local function hook(player: Player): CatchResult
 		return { ok = false, reason = "För sent! Fisken slet sig loss." }
 	end
 	endCast(player)
+	return land(player, active)
+end
 
+-- Rolls the fish for a finished cast and pays out. The cast has already ended.
+function land(player: Player, active: Cast): CatchResult
 	local data = PlayerData.get(player)
 	if not data then
 		return { ok = false, reason = "Ingen data." }
 	end
 	local zone = active.zone
-	local rarity = Roll.weighted(Roll.fishWeights(active.luck), rng)
+	local rarity = Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
 	local candidates = {}
 	for _, fish in zone.fish do
 		if fish.rarity == rarity then
@@ -216,14 +237,43 @@ local function hook(player: Player): CatchResult
 		candidates = zone.fish
 	end
 	local fish = Roll.pick(candidates, rng)
+	local tier = Rarity.ByName[fish.rarity]
 	local size = rng:NextNumber(Config.SizeMin, Config.SizeMax)
-	local coins = math.max(1, math.round(fish.value * zone.multiplier * active.valueBonus * size))
+	local coins =
+		math.max(1, math.round(fish.value * zone.multiplier * active.valueBonus * size * Boosts.coinMultiplier(data)))
 
-	data.coins += coins
-	data.points += coins
+	-- First catch of a species: bonus coins and a spot in the index.
+	local key = `{zone.id}/{fish.name}`
+	local newFish = not data.index[key]
+	local bonus = 0
+	if newFish then
+		bonus = fish.value * zone.multiplier * Config.NewFishBonus
+	end
+	data.index[key] = (data.index[key] or 0) + 1
+
+	data.coins += coins + bonus
+	data.points += coins + bonus
+	data.tutorialDone = true
+	Rewards.progress(data, "catch", 1)
+	if tier.tier >= 1 then
+		Rewards.progress(data, "rare", 1)
+	end
+	Rewards.progress(data, "coins", coins)
 	PlayerData.changed(player)
 
-	return { ok = true, fish = fish.name, rarity = fish.rarity, coins = coins, size = size }
+	if tier.tier >= Config.AnnounceTier then
+		Remotes.Announce:FireAllClients(`{player.DisplayName} fångade {fish.name} ({tier.label})!`, fish.rarity)
+	end
+
+	return {
+		ok = true,
+		fish = fish.name,
+		rarity = fish.rarity,
+		coins = coins,
+		size = size,
+		newFish = newFish,
+		bonus = bonus,
+	}
 end
 
 local Fishing = {}

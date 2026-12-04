@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Types = require(ReplicatedStorage.Shared.Types)
+local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local TOOL_NAME = "Fiskespö"
@@ -24,6 +25,7 @@ local castRemote = remotes:WaitForChild("Cast") :: RemoteFunction
 local hookRemote = remotes:WaitForChild("Hook") :: RemoteFunction
 local biteEvent = remotes:WaitForChild("Bite") :: RemoteEvent
 local endedEvent = remotes:WaitForChild("CastEnded") :: RemoteEvent
+local caughtEvent = remotes:WaitForChild("Caught") :: RemoteEvent
 
 local rng = Random.new()
 
@@ -205,6 +207,22 @@ local function startCast(tool: Tool)
 	end
 end
 
+local function showCatch(result: Types.CatchResult, at: Vector3?)
+	if not result.ok then
+		Ui.toast(result.reason or "Det gick inte.", Ui.Colors.Bad)
+		return
+	end
+	local tier = Rarity.ByName[result.rarity or "Common"]
+	if at then
+		catchEffect(at, tier)
+	end
+	local size = string.format("%.1f", result.size or 1)
+	Ui.toast(`{tier.label}: {result.fish} ({size}×)  +{result.coins} mynt`, tier.color, 3.5)
+	if result.newFish then
+		Ui.toast(`Ny art i fiskeindexet! +{result.bonus} mynt`, Ui.Colors.Gold, 3.5)
+	end
+end
+
 local function hookFish(tool: Tool)
 	local wasBite = phase == "bite"
 	phase = "hooking"
@@ -217,12 +235,14 @@ local function hookFish(tool: Tool)
 		Ui.toast(result.reason or "Det gick inte.", if wasBite then Ui.Colors.Bad else Ui.Colors.Muted)
 		return
 	end
-	local tier = Rarity.ByName[result.rarity or "Common"]
-	if at then
-		catchEffect(at, tier)
-	end
-	local size = string.format("%.1f", result.size or 1)
-	Ui.toast(`{tier.label}: {result.fish} ({size}×)  +{result.coins} mynt`, tier.color, 3.5)
+	showCatch(result, at)
+end
+
+-- The rod the character is holding, if any.
+local function heldRod(): Tool?
+	local character = player.Character
+	local tool = character and character:FindFirstChild(TOOL_NAME)
+	return if tool and tool:IsA("Tool") then tool else nil
 end
 
 local function onActivated(tool: Tool)
@@ -244,6 +264,15 @@ end
 
 local Rod = {}
 
+-- Where the player is in a cast: idle, casting, waiting, bite or hooking.
+function Rod.phase(): string
+	return phase
+end
+
+function Rod.holding(): boolean
+	return heldRod() ~= nil
+end
+
 function Rod.start()
 	biteEvent.OnClientEvent:Connect(function()
 		if phase ~= "waiting" then
@@ -255,6 +284,23 @@ function Rod.start()
 			splashAt(20)
 		end
 		Ui.toast("NAPP! Klicka nu!", Ui.Colors.Gold, 1.2)
+	end)
+
+	-- Autofiske: the server landed the fish; show it and cast again.
+	caughtEvent.OnClientEvent:Connect(function(result: Types.CatchResult)
+		local at = if bobber then bobber.Position else nil
+		stopVisuals()
+		phase = "idle"
+		showCatch(result, at)
+		local state = State.current
+		if state and state.passes.AutoFish then
+			task.delay(1.2, function()
+				local tool = heldRod()
+				if tool and phase == "idle" then
+					startCast(tool)
+				end
+			end)
+		end
 	end)
 
 	endedEvent.OnClientEvent:Connect(function(reason: string)

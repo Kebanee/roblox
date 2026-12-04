@@ -1,5 +1,7 @@
 --!strict
--- What the server sends the client about a player. Kept small and plain.
+-- Shapes shared by server and client.
+
+-- A player's data. Everything except the session fields is saved.
 export type State = {
 	coins: number,
 	points: number,
@@ -7,6 +9,24 @@ export type State = {
 	rod: string,
 	lure: string, -- "" when no lure is equipped
 	zones: { [string]: boolean },
+	-- Fish caught per species, keyed "<zoneId>/<fish name>".
+	index: { [string]: number },
+	streak: number,
+	lastDaily: number, -- day number (days since 1970, UTC) of the last claim
+	quests: {
+		day: number,
+		progress: { number },
+		targets: { number },
+		rewards: { number },
+		claimed: { boolean },
+	},
+	boostUntil: number, -- unix time when the luck boost ends
+	receipts: { string }, -- recent Robux purchase ids, so none is granted twice
+	tutorialDone: boolean,
+
+	-- Session fields, not saved.
+	passes: { [string]: boolean },
+	friends: number,
 }
 
 export type CastResult = {
@@ -23,6 +43,8 @@ export type CatchResult = {
 	rarity: string?,
 	coins: number?,
 	size: number?,
+	newFish: boolean?,
+	bonus: number?,
 }
 
 export type ChestResult = {

@@ -71,11 +71,54 @@ local list: { Zone } = {
 			{ name = "Lavaleviatan", rarity = "Mythical", value = 1000 },
 		},
 	},
+	{
+		id = "Fjord",
+		name = "Isfjorden",
+		price = 100000,
+		multiplier = 30,
+		position = Vector3.new(1800, 0, 0),
+		islandColor = Color3.fromRGB(225, 240, 250),
+		fish = {
+			{ name = "Sill", rarity = "Common", value = 5 },
+			{ name = "Torsk", rarity = "Common", value = 7 },
+			{ name = "Lax", rarity = "Rare", value = 20 },
+			{ name = "Hälleflundra", rarity = "Epic", value = 60 },
+			{ name = "Narval", rarity = "Legendary", value = 200 },
+			{ name = "Frostkraken", rarity = "Mythical", value = 1000 },
+		},
+	},
+	{
+		id = "Abyss",
+		name = "Avgrunden",
+		price = 1000000,
+		multiplier = 100,
+		position = Vector3.new(2400, 0, 0),
+		islandColor = Color3.fromRGB(40, 30, 70),
+		fish = {
+			{ name = "Lyktfisk", rarity = "Common", value = 5 },
+			{ name = "Huggormsfisk", rarity = "Common", value = 7 },
+			{ name = "Blobfisk", rarity = "Rare", value = 20 },
+			{ name = "Jättebläckfisk", rarity = "Epic", value = 60 },
+			{ name = "Marulk", rarity = "Legendary", value = 200 },
+			{ name = "Avgrundsormen", rarity = "Mythical", value = 1000 },
+		},
+	},
 }
 
 local byId: { [string]: Zone } = {}
 for _, zone in list do
 	byId[zone.id] = zone
+end
+
+-- The highest multiplier among the zones a player has unlocked.
+local function bestMultiplier(unlocked: { [string]: boolean }): number
+	local best = 1
+	for _, zone in list do
+		if unlocked[zone.id] and zone.multiplier > best then
+			best = zone.multiplier
+		end
+	end
+	return best
 end
 
 -- Which zone a world position is in, if any.
@@ -93,6 +136,7 @@ return {
 	List = list,
 	ById = byId,
 	At = at,
+	BestMultiplier = bestMultiplier,
 	AreaHalfSize = AREA_HALF_SIZE,
 	IslandRadius = ISLAND_RADIUS,
 }

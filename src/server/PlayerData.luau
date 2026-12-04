@@ -13,6 +13,7 @@ local Remotes = require(script.Parent.Remotes)
 type State = Types.State
 
 local STORE_NAME = "PlayerData_v1"
+local MAX_RECEIPTS = 50
 
 -- Without API access (an unpublished place, or Studio with it turned off) the
 -- game still runs, it just doesn't save.
@@ -29,6 +30,7 @@ do
 end
 
 local loaded: { [Player]: State } = {}
+local loadedCallbacks: { (Player, State) -> () } = {}
 
 local function defaults(): State
 	return {
@@ -38,7 +40,20 @@ local function defaults(): State
 		rod = Config.StartRod,
 		lure = "",
 		zones = { Lake = true },
+		index = {},
+		streak = 0,
+		lastDaily = 0,
+		quests = { day = 0, progress = {}, targets = {}, rewards = {}, claimed = {} },
+		boostUntil = 0,
+		receipts = {},
+		tutorialDone = false,
+		passes = {},
+		friends = 0,
 	}
+end
+
+local function number(value: any, fallback: number): number
+	return if typeof(value) == "number" and value == value then value else fallback
 end
 
 -- Fills in anything missing from old saves and drops anything invalid.
@@ -47,12 +62,12 @@ local function reconcile(saved: any): State
 	if typeof(saved) ~= "table" then
 		return data
 	end
-	if typeof(saved.coins) == "number" then
-		data.coins = saved.coins
-	end
-	if typeof(saved.points) == "number" then
-		data.points = saved.points
-	end
+	data.coins = number(saved.coins, data.coins)
+	data.points = number(saved.points, data.points)
+	data.streak = number(saved.streak, 0)
+	data.lastDaily = number(saved.lastDaily, 0)
+	data.boostUntil = number(saved.boostUntil, 0)
+	data.tutorialDone = saved.tutorialDone == true
 	if typeof(saved.owned) == "table" then
 		for id, has in saved.owned do
 			if typeof(id) == "string" and has == true and Items.ById[id] then
@@ -67,6 +82,30 @@ local function reconcile(saved: any): State
 			end
 		end
 	end
+	if typeof(saved.index) == "table" then
+		for key, count in saved.index do
+			if typeof(key) == "string" and typeof(count) == "number" then
+				data.index[key] = count
+			end
+		end
+	end
+	if typeof(saved.quests) == "table" and typeof(saved.quests.day) == "number" then
+		local q = saved.quests
+		data.quests = {
+			day = q.day,
+			progress = if typeof(q.progress) == "table" then q.progress else {},
+			targets = if typeof(q.targets) == "table" then q.targets else {},
+			rewards = if typeof(q.rewards) == "table" then q.rewards else {},
+			claimed = if typeof(q.claimed) == "table" then q.claimed else {},
+		}
+	end
+	if typeof(saved.receipts) == "table" then
+		for _, id in saved.receipts do
+			if typeof(id) == "string" then
+				table.insert(data.receipts, id)
+			end
+		end
+	end
 	if typeof(saved.rod) == "string" and data.owned[saved.rod] then
 		data.rod = saved.rod
 	end
@@ -74,6 +113,17 @@ local function reconcile(saved: any): State
 		data.lure = saved.lure
 	end
 	return data
+end
+
+-- The saved part of the data: everything but the session fields.
+local function toSave(data: State): { [string]: any }
+	local copy: { [string]: any } = {}
+	for key, value in data :: any do
+		if key ~= "passes" and key ~= "friends" then
+			copy[key] = value
+		end
+	end
+	return copy
 end
 
 local function makeLeaderstats(player: Player)
@@ -94,6 +144,18 @@ function PlayerData.get(player: Player): State?
 	return loaded[player]
 end
 
+function PlayerData.all(): { [Player]: State }
+	return loaded
+end
+
+-- Runs fn for every player whose data loads from now on.
+function PlayerData.onLoaded(fn: (Player, State) -> ())
+	table.insert(loadedCallbacks, fn)
+	for player, data in loaded do
+		task.spawn(fn, player, data)
+	end
+end
+
 function PlayerData.changed(player: Player)
 	local data = loaded[player]
 	if not data then
@@ -107,17 +169,31 @@ function PlayerData.changed(player: Player)
 	Remotes.StateChanged:FireClient(player, data)
 end
 
-function PlayerData.save(player: Player)
+-- Remembers a Robux purchase id; returns false if it was already granted.
+function PlayerData.addReceipt(data: State, purchaseId: string): boolean
+	if table.find(data.receipts, purchaseId) then
+		return false
+	end
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > MAX_RECEIPTS do
+		table.remove(data.receipts, 1)
+	end
+	return true
+end
+
+-- Saves now. Returns true if the data is safely stored (or there is no store).
+function PlayerData.save(player: Player): boolean
 	local data = loaded[player]
 	if not data or not store then
-		return
+		return store == nil
 	end
 	local ok, err = pcall(function()
-		(store :: DataStore):SetAsync(tostring(player.UserId), data)
+		(store :: DataStore):SetAsync(tostring(player.UserId), toSave(data))
 	end)
 	if not ok then
 		warn(`[PlayerData] could not save {player.Name}: {err}`)
 	end
+	return ok
 end
 
 local function onJoin(player: Player)
@@ -135,8 +211,12 @@ local function onJoin(player: Player)
 	if not player.Parent then
 		return -- left while loading
 	end
-	loaded[player] = reconcile(saved)
+	local data = reconcile(saved)
+	loaded[player] = data
 	makeLeaderstats(player)
+	for _, fn in loadedCallbacks do
+		task.spawn(fn, player, data)
+	end
 	PlayerData.changed(player)
 end
 
@@ -166,8 +246,16 @@ function PlayerData.start()
 	end)
 
 	game:BindToClose(function()
+		local pending = 0
 		for _, player in Players:GetPlayers() do
-			PlayerData.save(player)
+			pending += 1
+			task.spawn(function()
+				PlayerData.save(player)
+				pending -= 1
+			end)
+		end
+		while pending > 0 do
+			task.wait()
 		end
 	end)
 end

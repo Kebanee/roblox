@@ -1,12 +1,23 @@
 --!strict
 -- Coins and points in the corner, and the buttons that open the panels.
+-- Buttons show a "!" when something is waiting there.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
+export type Entry = {
+	text: string,
+	color: Color3,
+	frame: Frame,
+	-- Returns a badge text ("" for none) for the current state.
+	badge: ((Types.State) -> string)?,
+}
+
 local Hud = {}
 
-function Hud.build(panels: { chest: Frame, inventory: Frame, zones: Frame })
+function Hud.build(entries: { Entry })
 	local stats: Frame = Ui.new("Frame", {
 		Position = UDim2.fromOffset(16, 16),
 		Size = UDim2.fromOffset(230, 76),
@@ -29,21 +40,37 @@ function Hud.build(panels: { chest: Frame, inventory: Frame, zones: Frame })
 
 	local buttons: Frame = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0.5, 0),
-		Size = UDim2.fromOffset(140, 3 * 56),
+		Position = UDim2.new(0, 16, 0.5, 20),
+		Size = UDim2.fromOffset(140, #entries * 50),
 		BackgroundTransparency = 1,
 		Parent = Ui.Screen,
-	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 8) }) })
+	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 6) }) })
 
-	local function add(text: string, color: Color3, frame: Frame)
-		local button = Ui.button(text, color, { Size = UDim2.new(1, 0, 0, 48), Parent = buttons })
+	for _, entry in entries do
+		local button = Ui.button(entry.text, entry.color, { Size = UDim2.new(1, 0, 0, 44), Parent = buttons })
 		button.Activated:Connect(function()
-			Ui.toggle(frame)
+			Ui.toggle(entry.frame)
 		end)
+		local getBadge = entry.badge
+		if getBadge then
+			local badge = Ui.label({
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundColor3 = Ui.Colors.Bad,
+				BackgroundTransparency = 0,
+				Visible = false,
+				ZIndex = 3,
+				Parent = button,
+			})
+			Ui.corner(12).Parent = badge
+			State.observe(function(state)
+				local text = getBadge(state)
+				badge.Text = text
+				badge.Visible = text ~= ""
+			end)
+		end
 	end
-	add("Kistor", Color3.fromRGB(200, 130, 30), panels.chest)
-	add("Förråd", Ui.Colors.Accent, panels.inventory)
-	add("Zoner", Color3.fromRGB(60, 160, 120), panels.zones)
 end
 
 return Hud

@@ -23,15 +23,21 @@ local Remotes = {
 	GetState = fn("GetState"),
 	Cast = fn("Cast"),
 	Hook = fn("Hook"),
-	-- Server to client: the fish bites now, click to hook it.
-	Bite = event("Bite"),
-	-- Server to client: the cast ended without a catch (reason as text).
-	CastEnded = event("CastEnded"),
 	OpenChest = fn("OpenChest"),
 	Equip = fn("Equip"),
 	UnlockZone = fn("UnlockZone"),
 	Travel = fn("Travel"),
+	ClaimDaily = fn("ClaimDaily"),
+	ClaimQuest = fn("ClaimQuest"),
 	StateChanged = event("StateChanged"),
+	-- Server to client: the fish bites now, click to hook it.
+	Bite = event("Bite"),
+	-- Server to client: the cast ended without a catch (reason as text).
+	CastEnded = event("CastEnded"),
+	-- Server to client: a fish was landed without a click (Autofiske).
+	Caught = event("Caught"),
+	-- Server to all clients: a message for everyone (text, rarity name or nil).
+	Announce = event("Announce"),
 }
 
 folder.Parent = ReplicatedStorage
