@@ -44,6 +44,12 @@ export type CastResult = {
 	sinkSeconds: number?,
 	-- A boss is in this zone: the cast goes for it.
 	boss: string?,
+	-- The fish under the lure, by rarity. Hook with an index into this list.
+	school: { { rarity: string, boss: boolean? } }?,
+	-- Seconds to reach a fish before the school swims away.
+	seconds: number?,
+	-- How fast the lure follows the finger (1 = slowest rod).
+	lureSpeed: number?,
 }
 
 export type CatchResult = {
@@ -56,6 +62,7 @@ export type CatchResult = {
 	newFish: boolean?,
 	bonus: number?,
 	-- Set when the hook worked and the reeling minigame should start.
+	-- Without it, an ok hook result is the catch itself.
 	reel: { tier: number, zone: number, boss: boolean? }?,
 	-- Set when a reel hit a boss instead of landing a fish.
 	bossHit: number?,

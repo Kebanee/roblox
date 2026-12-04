@@ -42,8 +42,8 @@ Roblox rekommenderar spel som folk stannar länge i, kommer tillbaka till och sp
 ## 6. Kända begränsningar
 
 - **Data kan i sällsynta fall skrivas över** om en spelare byter server väldigt snabbt (ingen sessionslåsning). Bör fixas innan spelet växer.
-- **Vevningen avgörs på klienten.** Servern kontrollerar tiden, men en fuskare kan vinna varje gång. Vanligt i den här sortens spel; kan skärpas senare.
-- **Inga ljud eller musik.** Lägg till ljud från Creator Store (Toolbox → Audio) och klistra in deras id:n.
+- **Vilken fisk som krokas och vevningen avgörs på klienten.** Servern slumpar stimmet och kontrollerar tiden, men en fuskare kan välja den sällsyntaste fisken och vinna varje vevning. Vanligt i den här sortens spel; kan skärpas senare.
+- **Ingen musik, och enkla ljud.** Ljuden är de som följer med Roblox. För musik och bättre klick-, mynt- och fanfarljud: hitta ljud i Creator Store (Toolbox → Audio) och klistra in id:na i `Config.Sounds`.
 - **Ikon och miniatyrer saknas** och påverkar mest av allt hur många som klickar på spelet.
 
 ## 7. Testa innan

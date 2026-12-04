@@ -7,22 +7,24 @@ Ett fiskespel med flera zoner. Du fiskar och får mynt och poäng efter vad du f
 ## Kärnloop
 
 1. Utrusta spöet (verktyget i hotbaren) och klicka för att kasta.
-2. Vänta tills fisken nappar. Hur lång tid det tar beror på spöet.
-3. Klicka när fisken nappar på riktigt för att sätta kroken.
-4. Veva in fisken i minispelet.
+2. Betet sjunker, och en vy under vattnet öppnas med ett stim fiskar.
+3. Styr betet till en fisk och håll kvar tills den nappar.
+4. Epic och sällsyntare fiskar vevas in i ett minispel.
 5. Fisken fångas: du får **mynt** (att spendera) och lika många **poäng** (sparas, syns på topplistan).
 6. Köp kistor och nya zoner för mynten, fiska bättre, och återföds när du nått Avgrunden.
 
 ## Ett kast
 
 - Spöet svingas och flötet flyger ut i en båge med en lina till spötoppen. Det plaskar när det landar.
-- Medan du väntar guppar flötet. Ibland nafsar en fisk: flötet rycker till och det plaskar lite. Det är inte ett napp.
-- När fisken nappar dras flötet ner och ryckar, ett gult **!** syns och det plaskar mer. Du har 1,2 sekunder (`HookWindow`) på dig att klicka.
-- Klickar du för tidigt simmar fisken iväg. Klickar du för sent sliter den sig. I båda fallen är kastet över.
-- **Vevning:** när kroken sitter avgörs vilken fisk det är, och ett minispel startar. En fisk rör sig fram och tillbaka på en stapel. Håll inne (mus, finger eller mellanslag) för att flytta det gröna fältet åt höger. Släpper du glider det tillbaka. Så länge fisken är i fältet fylls en mätare, annars töms den. Full mätare: fisken är din. Tom: den slet sig.
+- Linan sjunker (se Djup). Sedan öppnas **undervattensvyn**: vattnet mörknar ju djupare linan går, ljusstrålar faller från ytan, tång vajar och bubblor stiger.
+- **Stimmet:** servern slumpar fem fiskar (`SchoolSize`) med spelarens tur och linans djup. Bara raritetens färg syns, inte vilken art det är. Är en boss i zonen simmar den också med.
+- **Kroken:** betet följer musen eller fingret, med en fart som beror på spöet. Håll betet på en fisk tills mätaren under den är full. Sällsyntare fiskar är större, lyser i sin färg, simmar snabbare, tar längre tid att kroka och simmar undan betet. Ingen fisk är snabbare än 85 % av betet, så alla går att fånga.
+- Du har 12 sekunder (`SchoolSeconds`) på dig. Sedan simmar fiskarna iväg och kastet är över.
+- Common och Rare landar direkt. Epic och sällsyntare (`ReelFromTier`) och bossar måste vevas in.
+- **Vevning:** en fisk rör sig fram och tillbaka på en stapel. Håll inne (mus, finger eller mellanslag) för att flytta det gröna fältet åt höger. Släpper du glider det tillbaka. Så länge fisken är i fältet fylls en mätare, annars töms den. Full mätare: fisken är din. Tom: den slet sig.
 - Sällsyntare fiskar rör sig snabbare och oftare. Snabbare spön ger ett bredare grönt fält. Allt går att ställa in under `Reel…` i Config.
-- Med Autofiske hoppas minispelet över.
-- Vid fångst hoppar ett klot i fiskens raritetsfärg upp ur vattnet till dig.
+- Med Autofiske hoppas undervattensvyn och vevningen över. En slumpad fisk ur stimmet landar av sig själv.
+- Vid fångst hoppar fisken upp ur vattnet till dig, och mynten flyger upp över huvudet.
 - Lägger du undan spöet avbryts kastet.
 
 ## Raritet
@@ -39,7 +41,7 @@ Gäller fiskar, spön och beten.
 
 ## Zoner
 
-Varje zon är en egen ö med vatten runt. Du kan bara fiska i en zon du har låst upp. Du reser mellan zonerna i zon-menyn.
+Varje zon är en egen ö i en sjö omgiven av berg, så man ser aldrig nästa zon. Du kan bara fiska i en zon du har låst upp. Du reser mellan zonerna i zon-menyn.
 
 | Zon           | Pris att låsa upp | Myntmultiplikator |
 |---------------|-------------------|-------------------|
@@ -61,20 +63,20 @@ Varje zon har egna fiskar, en eller två per raritet. En fångad fisk är värd:
 ## Uppgraderingar
 
 - Varje spö och bete har nivå 1–10, och du uppgraderar i förrådet för mynt.
-- Spön: +25 % djup, +20 % kraft, +5 % tur och 3 % snabbare napp per nivå.
+- Spön: +25 % djup, +20 % kraft, +5 % tur och 3 % snabbare bete per nivå.
 - Beten: +4 % tur och +8 % värde per nivå.
 - Priset växer 1,7× per nivå och beror på raritet. Allt går att ställa in i Config.
 
 ## Bossfiskar
 
 - Var 6:e minut dyker en jättefisk upp i en zon där det finns spelare. Den simmar runt ön med en livsmätare, och en banner högst upp visar namn, liv och tid kvar.
-- Så länge bossen är i zonen träffar varje lyckad vevning den i stället för att ge en fisk. Vevningen är lika svår som för en Mythical. Skadan är spöets kraft.
+- Så länge bossen är i zonen simmar den med i stimmet under vattnet: stor, mörkröd och märkt BOSS. Krokar du den följer en vevning lika svår som för en Mythical. Skadan är spöets kraft.
 - Besegras bossen får alla som träffat den hela belöningen. Annars simmar den iväg efter 4 minuter.
 - Bossar: Jättegäddan, Hammarhajen, Magmavalen, Isleviatanen och Avgrundens öga.
 
 ## Spön och beten
 
-- **Spö:** *fart* (kortare väntan på napp) och *tur* (högre chans på sällsynta fiskar).
+- **Spö:** *fart* (betet rör sig snabbare under vattnet) och *tur* (fler sällsynta fiskar i stimmet).
 - **Bete:** *tur* och *värde* (fler mynt per fisk).
 - Tur fungerar så här: varje raritetsnivå väger (1 + tur)^nivå gånger mer. Common är nivå 0.
 - Alla börjar med Bambuspöet och utan bete. Utrustade spön och beten kan bytas i förrådet.
@@ -134,7 +136,13 @@ Tills första fisken är fångad visar en rad längst ner vad man ska göra: ta 
 
 ## Världen
 
-- Varje ö har ett eget tema: gräs och granar (Startsjön), sand och palmer (Korallrevet), basalt och glödande lavastenar (Vulkanlagunen), snö och snöiga granar (Isfjorden), mörk sten och lysande kristaller (Avgrunden).
+- Varje zon är ett eget territorium: en rund sjö med en ö i mitten, inringad av två rader berg i zonens tema. Zonerna ligger 1 000 studs isär, och en osynlig vägg bakom bergen hindrar en från att gå ut.
+- **Startsjön:** gräsklädda klippor, näckrosor med blommor och vass längs stranden. Gräs och granar på ön.
+- **Korallrevet:** låga sandstensklippor, färgglada koraller under ytan och klippöar som sticker upp. Sand och palmer på ön.
+- **Vulkanlagunen:** höga basaltberg med sprucken lava på toppen, rök och eld från topparna och glödande lavastenar i vattnet.
+- **Isfjorden:** branta snötäckta fjällväggar, isberg och isflak.
+- **Avgrunden:** en mörk grotta av skiffer med stora lysande kristaller längs väggarna och i vattnet.
+- Vattnets färg, dimman och färgtonen byter när du kommer till en ny zon.
 - Varje ö har en brygga med lyktor att fiska från.
 - Dag och natt växlar var 12:e minut. Lyktor, lava och kristaller lyser på natten.
 - Fiskar hoppar ibland ur vattnet runt ön.
@@ -143,12 +151,21 @@ Tills första fisken är fångad visar en rad längst ner vad man ska göra: ta 
 
 ## Mobil
 
-Hela gränssnittet skalas efter skärmen (utgår från 1280×720). Vevning fungerar med fingret, och alla stånd har knappar på skärmen.
+Hela gränssnittet skalas efter skärmen (utgår från 1280×720). Betet styrs och vevning görs med fingret, och alla stånd har knappar på skärmen.
 
 ## Känsla
 
 - Varje zon har egen dimma och färgton som tonar in när du kommer dit: varm turkos vid revet, röd dis vid vulkanen, vit dimma i fjorden och lila mörker i Avgrunden.
-- Kameran skakar vid napp, vid stora fångster och vid bossträffar. Legendary- och Mythical-fångster och bossträffar blixtrar till på skärmen.
+- Kameran skakar när kroken sätts, vid stora fångster och vid bossträffar. Legendary- och Mythical-fångster och bossträffar blixtrar till på skärmen.
+- Epic och sällsyntare fångster får snurrande ljusstrålar bakom fångstrutan. Mythical (fångst eller kista) regnar konfetti.
+- Mynten du fick flyger upp över huvudet. Bossträffar visar skadan på samma sätt.
+- Knappar fjädrar när man trycker. Kistremsan tickar för varje föremål som passerar.
+
+## Ljud
+
+- Ljuden som följer med Roblox används, så inget behöver laddas upp: kast, plask, bubblor, krok, mynt, fanfar, bossträff, misslyckande, studsmatta, knappklick och tick.
+- I `Config.Sounds` kan man byta klick-, mynt- och fanfarljud mot ljud från Creator Store, och lägga in musik per zon. Musiken tonar över när man byter zon.
+
 
 ## Grafik
 
@@ -158,9 +175,11 @@ Hela gränssnittet skalas efter skärmen (utgår från 1280×720). Vevning funge
 - Ljus: Future-belysning, atmosfär, bloom, solstrålar och lite mer färgmättnad (`default.project.json`).
 
 
+## Kontroller
 
 - Klicka med spöet för att kasta.
-- Klicka igen när fisken nappar.
+- Under vattnet: styr betet med musen eller fingret.
+- Vevning: håll inne musknappen, fingret eller mellanslag.
 - Knappar på skärmen: **Daglig**, **Uppdrag**, **Kistor**, **Förråd**, **Zoner**, **Index** och **Butik**.
 
 ## Sparning
@@ -169,8 +188,6 @@ Mynt, poäng, föremål, utrustning, upplåsta zoner, index, daglig serie, uppdr
 
 ## Senare idéer (inte byggt)
 
-- Ett minispel för att veva in fisken efter kroken
 - Fler kistor per zon
-- Rebirth/prestige när Avgrunden är klar
-- Fiskmodeller i stället för klot, ljud och musik
+- Egen musik (platserna finns i `Config.Sounds`)
 - Väder

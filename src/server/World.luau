@@ -1,6 +1,8 @@
 --!strict
--- Builds the world at startup: water, a themed terrain island per zone with
--- trees or crystals, a pier to fish from, lanterns, and a day/night cycle.
+-- Builds the world at startup. Every zone is its own closed-in place: a lake
+-- ringed by themed mountains (forest hills, sandstone cliffs, smoking basalt,
+-- snowy fjord walls, glowing crystal caverns), with props in the water and a
+-- themed island in the middle with a pier to fish from. Plus day and night.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -8,6 +10,11 @@ local Workspace = game:GetService("Workspace")
 local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local WATER_DEPTH = 20
+-- Open water reaches this far from the island centre; the mountains start just inside it.
+local WATER_RADIUS = 185
+local WALL_RADIUS = 200
+-- Invisible wall behind the mountains so nobody walks off into the void.
+local BARRIER_RADIUS = 300
 local ISLAND_HEIGHT = 4
 -- Real seconds for one full day.
 local DAY_SECONDS = 12 * 60
@@ -20,6 +27,9 @@ type Theme = {
 	beach: Enum.Material,
 	decor: string, -- "pine", "palm", "lava", "snowpine" or "crystal"
 	accent: Color3,
+	wall: Enum.Material, -- the mountains around the lake
+	cap: Enum.Material, -- a layer on top of them
+	height: number, -- how tall the mountains are (1 = normal)
 }
 
 local THEMES: { [string]: Theme } = {
@@ -28,30 +38,45 @@ local THEMES: { [string]: Theme } = {
 		beach = Enum.Material.Sand,
 		decor = "pine",
 		accent = Color3.fromRGB(255, 200, 120),
+		wall = Enum.Material.Rock,
+		cap = Enum.Material.Grass,
+		height = 1,
 	},
 	Reef = {
 		top = Enum.Material.Sand,
 		beach = Enum.Material.Sand,
 		decor = "palm",
 		accent = Color3.fromRGB(255, 150, 120),
+		wall = Enum.Material.Sandstone,
+		cap = Enum.Material.Sand,
+		height = 0.8,
 	},
 	Volcano = {
 		top = Enum.Material.Basalt,
 		beach = Enum.Material.Slate,
 		decor = "lava",
 		accent = Color3.fromRGB(255, 110, 30),
+		wall = Enum.Material.Basalt,
+		cap = Enum.Material.CrackedLava,
+		height = 1.3,
 	},
 	Fjord = {
 		top = Enum.Material.Snow,
 		beach = Enum.Material.Glacier,
 		decor = "snowpine",
 		accent = Color3.fromRGB(150, 220, 255),
+		wall = Enum.Material.Rock,
+		cap = Enum.Material.Snow,
+		height = 1.7,
 	},
 	Abyss = {
 		top = Enum.Material.Slate,
 		beach = Enum.Material.Basalt,
 		decor = "crystal",
 		accent = Color3.fromRGB(180, 90, 255),
+		wall = Enum.Material.Slate,
+		cap = Enum.Material.Basalt,
+		height = 1.4,
 	},
 }
 
@@ -217,6 +242,223 @@ local function pier(parent: Instance, center: Vector3, accent: Color3)
 	lantern(parent, finish - (look.RightVector * 3), accent)
 end
 
+-- A ring of mountains around the lake, two rows deep, so the zone feels like
+-- its own place and the next one can't be seen.
+local function mountains(center: Vector3, theme: Theme, rng: Random)
+	local terrain = Workspace.Terrain
+	local angle = 0
+	while angle < math.pi * 2 do
+		for row = 0, 1 do
+			local radius = rng:NextNumber(32, 48) * (1 + row * 0.25)
+			local dist = WALL_RADIUS + row * 50 + rng:NextNumber(-5, 5)
+			local y = if row == 0 then rng:NextNumber(-10, 10) else rng:NextNumber(20, 40) * theme.height
+			if row == 0 then
+				y += (theme.height - 1) * 15
+			end
+			local at = center + Vector3.new(math.cos(angle) * dist, y, math.sin(angle) * dist)
+			terrain:FillBall(at + Vector3.new(0, 4, 0), radius, theme.cap)
+			terrain:FillBall(at, radius, theme.wall)
+		end
+		angle += math.rad(6) * rng:NextNumber(0.8, 1.2)
+	end
+	-- Nobody leaves over the top.
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		local pos = center + Vector3.new(math.cos(a) * BARRIER_RADIUS, 100, math.sin(a) * BARRIER_RADIUS)
+		local barrier = Instance.new("Part")
+		barrier.Name = "Barrier"
+		barrier.Anchored = true
+		barrier.Transparency = 1
+		barrier.CanQuery = false
+		barrier.Size = Vector3.new(85, 300, 4)
+		barrier.CFrame = CFrame.lookAt(pos, Vector3.new(center.X, 100, center.Z))
+		barrier.Parent = Workspace
+	end
+end
+
+-- A random spot on open water, clear of the island, the pier and the walls.
+local function waterSpot(center: Vector3, rng: Random, minRadius: number, maxRadius: number): Vector3
+	for _ = 1, 20 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local radius = rng:NextNumber(minRadius, maxRadius)
+		local nearPier = math.abs(math.atan2(math.sin(angle - PIER_ANGLE), math.cos(angle - PIER_ANGLE))) < 0.5
+		if not (nearPier and radius < Zones.IslandRadius + PIER_LENGTH + 20) then
+			return center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		end
+	end
+	return center + Vector3.new(0, 0, maxRadius)
+end
+
+local function lilies(parent: Instance, center: Vector3, rng: Random)
+	for _ = 1, 30 do
+		local at = waterSpot(center, rng, Zones.IslandRadius + 12, 160)
+		local size = rng:NextNumber(2, 4)
+		block(parent, {
+			Name = "LilyPad",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.2, size, size),
+			CFrame = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(60, 150, 60),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		if rng:NextNumber() < 0.3 then
+			block(parent, {
+				Name = "Flower",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.8, 0.8, 0.8),
+				Position = at + Vector3.new(0, 0.4, 0),
+				Color = Color3.fromRGB(255, 150, 200),
+				CanCollide = false,
+			})
+		end
+	end
+	-- Reeds along the shore under the mountains.
+	for _ = 1, 25 do
+		local at = waterSpot(center, rng, 150, 170)
+		for _ = 1, 5 do
+			local h = rng:NextNumber(3, 6)
+			block(parent, {
+				Name = "Reed",
+				Size = Vector3.new(0.25, h, 0.25),
+				CFrame = CFrame.new(
+					at + Vector3.new(rng:NextNumber(-1.5, 1.5), h / 2 - 0.5, rng:NextNumber(-1.5, 1.5))
+				) * CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15)),
+				Color = Color3.fromRGB(110, 140, 60),
+				Material = Enum.Material.Grass,
+				CanCollide = false,
+			})
+		end
+	end
+end
+
+local CORAL_COLORS = {
+	Color3.fromRGB(255, 110, 140),
+	Color3.fromRGB(255, 160, 70),
+	Color3.fromRGB(170, 90, 230),
+	Color3.fromRGB(80, 220, 200),
+	Color3.fromRGB(255, 230, 90),
+}
+
+local function reef(parent: Instance, center: Vector3, rng: Random)
+	for _ = 1, 40 do
+		local at = waterSpot(center, rng, Zones.IslandRadius + 10, 165)
+		local color = CORAL_COLORS[rng:NextInteger(1, #CORAL_COLORS)]
+		for i = 1, rng:NextInteger(2, 4) do
+			local h = rng:NextNumber(2, 5)
+			block(parent, {
+				Name = "Coral",
+				Shape = if i == 1 then Enum.PartType.Ball else Enum.PartType.Block,
+				Size = if i == 1 then Vector3.new(3, 3, 3) else Vector3.new(0.8, h, 0.8),
+				CFrame = CFrame.new(at + Vector3.new(rng:NextNumber(-1.5, 1.5), -3 + h / 2, rng:NextNumber(-1.5, 1.5)))
+					* CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)),
+				Color = color,
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+			})
+		end
+	end
+	-- Sea stacks of sandstone sticking out of the water.
+	for _ = 1, 6 do
+		local at = waterSpot(center, rng, 95, 150)
+		local r = rng:NextNumber(5, 9)
+		Workspace.Terrain:FillBall(at + Vector3.new(0, r * 0.4, 0), r, Enum.Material.Sandstone)
+		Workspace.Terrain:FillBall(at + Vector3.new(0, r * 0.4 + 2, 0), r * 0.7, Enum.Material.Grass)
+	end
+end
+
+local function volcano(parent: Instance, center: Vector3, theme: Theme, rng: Random)
+	for _ = 1, 10 do
+		glowRock(parent, waterSpot(center, rng, 70, 160) + Vector3.new(0, -0.5, 0), theme.accent, rng, false)
+	end
+	-- Smoke rising from some of the peaks.
+	for i = 1, 6 do
+		local angle = i / 6 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local at = center + Vector3.new(math.cos(angle) * (WALL_RADIUS + 50), 120, math.sin(angle) * (WALL_RADIUS + 50))
+		local vent = block(parent, {
+			Name = "Vent",
+			Size = Vector3.new(1, 1, 1),
+			Position = at,
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+		})
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromRGB(60, 50, 50)
+		smoke.Opacity = 0.35
+		smoke.Size = 30
+		smoke.RiseVelocity = 12
+		smoke.Parent = vent
+		local fire = Instance.new("Fire")
+		fire.Size = 20
+		fire.Heat = 15
+		fire.Color = theme.accent
+		fire.Parent = vent
+	end
+end
+
+local function fjord(parent: Instance, center: Vector3, rng: Random)
+	for _ = 1, 12 do
+		local at = waterSpot(center, rng, 80, 160)
+		local r = rng:NextNumber(4, 11)
+		Workspace.Terrain:FillBall(at + Vector3.new(0, r * 0.2, 0), r, Enum.Material.Glacier)
+		Workspace.Terrain:FillBall(at + Vector3.new(0, r * 0.2 + 1.5, 0), r * 0.8, Enum.Material.Snow)
+	end
+	for _ = 1, 20 do
+		local at = waterSpot(center, rng, Zones.IslandRadius + 10, 160)
+		block(parent, {
+			Name = "IceFloe",
+			Size = Vector3.new(rng:NextNumber(3, 7), 0.4, rng:NextNumber(3, 7)),
+			CFrame = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0),
+			Color = Color3.fromRGB(225, 240, 255),
+			Material = Enum.Material.Glacier,
+			CanCollide = false,
+		})
+	end
+end
+
+local function abyss(parent: Instance, center: Vector3, theme: Theme, rng: Random)
+	-- Big crystals along the cavern walls and smaller ones in the water.
+	for i = 1, 18 do
+		local angle = i / 18 * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local dist = rng:NextNumber(165, 180)
+		local at = center + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+		local h = rng:NextNumber(12, 26)
+		local crystal = block(parent, {
+			Name = "Crystal",
+			Size = Vector3.new(h * 0.25, h, h * 0.25),
+			CFrame = CFrame.new(at + Vector3.new(0, h * 0.35, 0))
+				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)),
+			Color = if i % 3 == 0 then Color3.fromRGB(90, 220, 255) else theme.accent,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = crystal.Color
+		light.Range = 30
+		light.Brightness = 2
+		light.Parent = crystal
+	end
+	for _ = 1, 12 do
+		glowRock(parent, waterSpot(center, rng, 70, 150) + Vector3.new(0, -1, 0), theme.accent, rng, true)
+	end
+end
+
+local function territory(parent: Instance, center: Vector3, theme: Theme, rng: Random)
+	mountains(center, theme, rng)
+	if theme.decor == "pine" then
+		lilies(parent, center, rng)
+	elseif theme.decor == "palm" then
+		reef(parent, center, rng)
+	elseif theme.decor == "lava" then
+		volcano(parent, center, theme, rng)
+	elseif theme.decor == "snowpine" then
+		fjord(parent, center, rng)
+	else
+		abyss(parent, center, theme, rng)
+	end
+end
+
 -- True if a spot is free of the pier, the spawn and the given reserved points.
 local function free(offset: Vector3, reserved: { Vector3 }): boolean
 	if offset.Magnitude < 12 then
@@ -242,9 +484,6 @@ function World.build(reservedOnLake: { Vector3 })
 	terrain.WaterWaveSize = 0.15
 	terrain.WaterWaveSpeed = 10
 
-	local half = Zones.AreaHalfSize
-	local size = half * 2
-
 	for _, zone in Zones.List do
 		local theme = THEMES[zone.id] or THEMES.Lake
 		local rng = Random.new(#zone.id * 977)
@@ -252,16 +491,15 @@ function World.build(reservedOnLake: { Vector3 })
 		folder.Name = zone.id
 		local center = zone.position
 
-		terrain:FillBlock(
-			CFrame.new(center.X, -WATER_DEPTH - 2, center.Z),
-			Vector3.new(size, 4, size),
-			Enum.Material.Sand
-		)
-		terrain:FillBlock(
+		-- Lake bed, then round open water out to the mountains.
+		terrain:FillCylinder(CFrame.new(center.X, -WATER_DEPTH - 2, center.Z), 4, BARRIER_RADIUS, Enum.Material.Sand)
+		terrain:FillCylinder(
 			CFrame.new(center.X, -WATER_DEPTH / 2, center.Z),
-			Vector3.new(size, WATER_DEPTH, size),
+			WATER_DEPTH,
+			WATER_RADIUS,
 			Enum.Material.Water
 		)
+		territory(folder, center, theme, rng)
 		-- Beach ring, then the top a little smaller and higher.
 		local height = WATER_DEPTH + ISLAND_HEIGHT
 		terrain:FillCylinder(

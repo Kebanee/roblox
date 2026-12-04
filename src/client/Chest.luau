@@ -2,6 +2,7 @@
 -- The chest panel: pick the rod chest or the lure chest, see the odds, ask the
 -- server to open it, then watch a strip of items stop on what the server picked.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -10,6 +11,8 @@ local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ItemView = require(script.Parent.ItemView)
+local Juice = require(script.Parent.Juice)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
 local openRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("OpenChest") :: RemoteFunction
@@ -195,7 +198,17 @@ function Chest.build(): Frame
 			{ Position = UDim2.fromOffset(finalX, 0) }
 		)
 		tween:Play()
-		tween.Completed:Wait()
+		-- Tick every time a card passes the middle, like a case opening.
+		local lastCard = -1
+		while tween.PlaybackState == Enum.PlaybackState.Playing do
+			local middle = -strip.Position.X.Offset + window.AbsoluteSize.X / 2
+			local passing = math.floor(middle / (CARD_WIDTH + GAP))
+			if passing ~= lastCard then
+				lastCard = passing
+				Sounds.play("Tick")
+			end
+			RunService.RenderStepped:Wait()
+		end
 
 		-- The winning card grows and glows; rarer wins glow longer.
 		if winnerCard then
@@ -225,6 +238,10 @@ function Chest.build(): Frame
 		end
 
 		local tier = Rarity.ByName[won.rarity]
+		Sounds.play(if tier.tier >= 3 then "Fanfare" else "Coin")
+		if tier.tier >= 4 then
+			Juice.confetti()
+		end
 		result.TextColor3 = tier.color
 		if answer.duplicate then
 			result.Text = `{tier.label}: {won.name}! Du hade den redan, +{answer.refund} mynt.`

@@ -6,16 +6,18 @@ return {
 	StartCoins = 0,
 	StartRod = "Bamboo",
 
-	-- Seconds before a fish bites, before the rod's speed multiplier.
-	BiteTimeMin = 3,
-	BiteTimeMax = 6,
 	-- How far in front of the player the bobber lands.
 	CastDistance = 14,
 	-- Random size multiplier on each fish's value.
 	SizeMin = 0.8,
 	SizeMax = 1.5,
-	-- Seconds you have to click after the fish bites.
-	HookWindow = 1.2,
+
+	-- Underwater view after the lure sinks: this many fish swim by, and you
+	-- have SchoolSeconds to steer the lure onto one. A boss adds one more.
+	SchoolSize = 5,
+	SchoolSeconds = 12,
+	-- Fish of this rarity tier or rarer must be reeled in after the hook (2 = Epic).
+	ReelFromTier = 2,
 
 	-- Reeling minigame after the hook. Bar positions are fractions of the bar.
 	ReelStartProgress = 0.3,
@@ -137,6 +139,15 @@ return {
 		Fjord = { name = "Isleviatanen", hp = 6000, reward = 400000 },
 		Abyss = { name = "Avgrundens öga", hp = 20000, reward = 2500000 },
 	} :: { [string]: { name: string, hp: number, reward: number } },
+
+	-- Sound ids from the Creator Store (Toolbox → Audio). 0 = use the sound
+	-- that ships with Roblox, or nothing for music. Music plays per zone.
+	Sounds = {
+		Click = 0,
+		Coin = 0,
+		Fanfare = 0,
+		Music = { Lake = 0, Reef = 0, Volcano = 0, Fjord = 0, Abyss = 0 } :: { [string]: number },
+	},
 
 	LeaderboardRefreshSeconds = 120,
 	AutosaveSeconds = 60,

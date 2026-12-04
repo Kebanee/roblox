@@ -1,8 +1,9 @@
 --!strict
 -- Gives every character a rod and runs a cast from click to catch.
--- Flow: Cast (bobber goes out) -> wait -> Bite event -> the player clicks
--- (Hook) within Config.HookWindow -> catch. Clicking before the bite, or
--- too late, loses the fish. The server owns every step and all timing.
+-- Flow: Cast (the lure sinks, the server rolls a school of fish and sends
+-- their rarities) -> the player steers the lure onto one of them in the
+-- underwater view -> Hook(index) -> common fish land at once, rarer fish
+-- and bosses are reeled in first. The server owns the school and all timing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -26,10 +27,16 @@ type CastResult = Types.CastResult
 type CatchResult = Types.CatchResult
 
 local TOOL_NAME = "Fiskespö"
--- Extra seconds on top of HookWindow for the click to reach the server.
-local LATENCY_GRACE = 0.4
--- How soon after the bite Autofiske lands the fish.
-local AUTO_HOOK_DELAY = 0.5
+-- Extra seconds for messages to reach the server.
+local LATENCY_GRACE = 0.6
+-- Seconds the cast arc takes on the client before the lure starts sinking.
+local CAST_ARC = 0.6
+-- How long after the school appears Autofiske lands a fish.
+local AUTO_HOOK_DELAY = 1.5
+
+-- One fish in the school under the lure. Only the rarity (and whether it
+-- is the boss) goes to the client; the species stays on the server.
+type SchoolFish = { rarity: string, name: string, boss: boolean? }
 
 type Cast = {
 	token: number,
@@ -40,11 +47,12 @@ type Cast = {
 	rodSpeed: number,
 	depth: number, -- metres the line reaches
 	power: number, -- boss damage per successful reel
-	biteTime: number?,
-	-- Set when the hook caught a boss instead of a fish.
-	bossTarget: boolean?,
-	-- Set once hooked: the fish's rarity is decided, the reeling minigame runs.
+	opensAt: number, -- os.clock() when the school reaches the lure
+	school: { SchoolFish },
+	-- Set once hooked.
+	fishName: string?,
 	rarity: string?,
+	bossTarget: boolean?,
 	reelStart: number?,
 }
 
@@ -71,7 +79,7 @@ local function makeRod(player: Player): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
-	tool.ToolTip = "Klicka för att kasta, klicka igen när fisken nappar"
+	tool.ToolTip = "Klicka för att kasta, styr sedan betet till en fisk"
 	tool:SetAttribute("Rod", rodId)
 	local model = ItemModels.rod(rodId)
 	for _, child in model:GetChildren() do
@@ -163,6 +171,31 @@ local function fail(reason: string): CastResult
 	return { ok = false, reason = reason }
 end
 
+-- Rolls a fish rarity, leaving out tiers that live deeper than the line reaches.
+local function rollRarity(data: Types.State, zone: Zones.Zone, luck: number, depth: number): string
+	local weights = Roll.fishWeights(Boosts.luck(data, luck))
+	for _, tier in Rarity.Order do
+		if tier.tier > 0 and Stats.fishDepth(zone, tier.tier) > depth then
+			weights[tier.name] = nil
+		end
+	end
+	return Roll.weighted(weights, rng)
+end
+
+-- Picks a species of the given rarity in a zone.
+local function pickFish(zone: Zones.Zone, rarity: string): Zones.Fish
+	local candidates = {}
+	for _, fish in zone.fish do
+		if fish.rarity == rarity then
+			table.insert(candidates, fish)
+		end
+	end
+	if #candidates == 0 then
+		candidates = zone.fish
+	end
+	return Roll.pick(candidates, rng)
+end
+
 local function cast(player: Player): CastResult
 	local data = PlayerData.get(player)
 	if not data then
@@ -203,105 +236,126 @@ local function cast(player: Player): CastResult
 	local lure = Stats.lure(data.lure, data.levels[data.lure] or 1)
 	local depth = math.min(rod.depth, zone.depth)
 	local sinkSeconds = Config.SinkSeconds * depth / zone.depth
+	local luck = rod.luck + lure.luck
+
+	-- The school under the lure: rarer fish only show up as deep as the line reaches.
+	local school: { SchoolFish } = {}
+	for i = 1, Config.SchoolSize do
+		local rarity = rollRarity(data, zone, luck, depth)
+		school[i] = { rarity = rarity, name = pickFish(zone, rarity).name }
+	end
+	local bossName = Bosses.activeIn(zone.id)
+	if bossName then
+		table.insert(school, { rarity = "Mythical", name = bossName, boss = true })
+	end
 
 	nextToken += 1
 	local token = nextToken
+	local now = os.clock()
 	casts[player] = {
 		token = token,
 		bobber = makeBobber(player, target, tip :: Attachment),
 		zone = zone,
-		luck = rod.luck + lure.luck,
+		luck = luck,
 		valueBonus = lure.value,
 		rodSpeed = rod.speed,
 		depth = depth,
 		power = rod.power,
+		opensAt = now + CAST_ARC + sinkSeconds,
+		school = school,
 	}
 	Progression.step(player, data, "FirstCast")
 
-	local wait = rng:NextNumber(Config.BiteTimeMin, Config.BiteTimeMax) * rod.speed + sinkSeconds
-	task.delay(wait, function()
-		local active = casts[player]
-		if not active or active.token ~= token then
-			return -- the cast already ended
-		end
-		active.biteTime = os.clock()
-		Remotes.Bite:FireClient(player)
-		if data.passes.AutoFish then
-			task.delay(AUTO_HOOK_DELAY, function()
-				local still = casts[player]
-				if still and still.token == token then
-					endCast(player)
-					Remotes.Caught:FireClient(player, land(player, still))
+	local openIn = CAST_ARC + sinkSeconds
+	if data.passes.AutoFish then
+		task.delay(openIn + AUTO_HOOK_DELAY, function()
+			local still = casts[player]
+			if not still or still.token ~= token then
+				return
+			end
+			local picks = {}
+			for _, entry in still.school do
+				if not entry.boss then
+					table.insert(picks, entry)
 				end
-			end)
-			return
-		end
-		task.delay(Config.HookWindow + LATENCY_GRACE, function()
+			end
+			local entry = Roll.pick(picks, rng)
+			still.rarity = entry.rarity
+			still.fishName = entry.name
+			endCast(player)
+			Remotes.Caught:FireClient(player, land(player, still))
+		end)
+	else
+		task.delay(openIn + Config.SchoolSeconds + LATENCY_GRACE, function()
 			local still = casts[player]
 			if still and still.token == token and not still.reelStart then
-				endCast(player, "Fisken slet sig loss. Klicka snabbare när den nappar!")
+				endCast(player, "Fiskarna simmade iväg. Styr betet till en fisk!")
 			end
 		end)
-	end)
+	end
 
+	local visible = {}
+	for i, entry in school do
+		visible[i] = { rarity = entry.rarity, boss = entry.boss }
+	end
 	return {
 		ok = true,
 		target = target,
 		depth = depth,
 		sinkSeconds = sinkSeconds,
-		boss = Bosses.activeIn(zone.id),
+		boss = bossName,
+		school = visible,
+		seconds = Config.SchoolSeconds,
+		-- Faster rods (lower speed) steer the lure faster.
+		lureSpeed = 1 / rod.speed,
 	}
 end
 
--- Rolls a fish rarity, leaving out tiers that live deeper than the line reaches.
-local function rollRarity(data: Types.State, active: Cast): string
-	local weights = Roll.fishWeights(Boosts.luck(data, active.luck))
-	for _, tier in Rarity.Order do
-		if tier.tier > 0 and Stats.fishDepth(active.zone, tier.tier) > active.depth then
-			weights[tier.name] = nil
-		end
-	end
-	return Roll.weighted(weights, rng)
-end
-
-local function hook(player: Player): CatchResult
+-- The player's lure reached fish number `index` in the school.
+local function hook(player: Player, index: unknown): CatchResult
 	local active = casts[player]
 	if not active then
 		return { ok = false, reason = "Du fiskar inte just nu." }
 	end
-	local biteTime = active.biteTime
-	if not biteTime then
-		endCast(player)
-		return { ok = false, reason = "För tidigt! Fisken simmade iväg." }
-	end
 	if active.reelStart then
 		return { ok = false, reason = "Veva in fisken!" }
 	end
-	if os.clock() - biteTime > Config.HookWindow + LATENCY_GRACE then
-		endCast(player)
-		return { ok = false, reason = "För sent! Fisken slet sig loss." }
+	local entry = if typeof(index) == "number" then active.school[index] else nil
+	if not entry then
+		return { ok = false, reason = "Ingen fisk där." }
 	end
-	local data = PlayerData.get(player)
-	if not data then
+	local now = os.clock()
+	if now < active.opensAt - LATENCY_GRACE then
+		return { ok = false, reason = "Betet har inte sjunkit än." }
+	end
+	if now > active.opensAt + Config.SchoolSeconds + LATENCY_GRACE then
 		endCast(player)
-		return { ok = false, reason = "Ingen data." }
+		return { ok = false, reason = "Fiskarna simmade iväg." }
 	end
 
-	active.reelStart = os.clock()
-	-- Faster rods (lower speed) give a wider catch zone.
+	-- Faster rods (lower speed) give a wider catch zone when reeling.
 	local rodBonus = math.clamp((1 - active.rodSpeed) / 0.65, 0, 1)
 	local zoneSize = Config.ReelZoneBase + rodBonus * Config.ReelZoneFromRod
 
-	-- A boss in this zone takes the bait: reel as hard as for a Mythical.
-	if Bosses.activeIn(active.zone.id) then
+	if entry.boss then
+		if not Bosses.activeIn(active.zone.id) then
+			endCast(player)
+			return { ok = false, reason = "Bossen har redan simmat iväg." }
+		end
 		active.bossTarget = true
+		active.reelStart = now
 		return { ok = true, reel = { tier = 4, zone = zoneSize, boss = true } }
 	end
 
-	-- Hooked: decide the fish now so the minigame can be as hard as the fish is rare.
-	local rarity = rollRarity(data, active)
-	active.rarity = rarity
-	return { ok = true, reel = { tier = Rarity.ByName[rarity].tier, zone = zoneSize } }
+	active.rarity = entry.rarity
+	active.fishName = entry.name
+	local tier = Rarity.ByName[entry.rarity].tier
+	if tier < Config.ReelFromTier then
+		endCast(player)
+		return land(player, active)
+	end
+	active.reelStart = now
+	return { ok = true, reel = { tier = tier, zone = zoneSize } }
 end
 
 -- The client says whether the reeling minigame was won.
@@ -329,35 +383,34 @@ local function reel(player: Player, won: unknown): CatchResult
 	return land(player, active)
 end
 
--- Rolls the fish for a finished cast and pays out. The cast has already ended.
+-- Pays out the hooked fish. The cast has already ended.
 function land(player: Player, active: Cast): CatchResult
 	local data = PlayerData.get(player)
 	if not data then
 		return { ok = false, reason = "Ingen data." }
 	end
 	local zone = active.zone
-	local rarity = active.rarity or rollRarity(data, active)
-	local candidates = {}
-	for _, fish in zone.fish do
-		if fish.rarity == rarity then
-			table.insert(candidates, fish)
+	local rarity = active.rarity or rollRarity(data, zone, active.luck, active.depth)
+	local fish: Zones.Fish? = nil
+	if active.fishName and not active.bossTarget then
+		for _, candidate in zone.fish do
+			if candidate.name == active.fishName then
+				fish = candidate
+			end
 		end
 	end
-	if #candidates == 0 then
-		candidates = zone.fish
-	end
-	local fish = Roll.pick(candidates, rng)
-	local tier = Rarity.ByName[fish.rarity]
+	local caught = fish or pickFish(zone, rarity)
+	local tier = Rarity.ByName[caught.rarity]
 	local size = rng:NextNumber(Config.SizeMin, Config.SizeMax)
 	local coins =
-		math.max(1, math.round(fish.value * zone.multiplier * active.valueBonus * size * Boosts.coinMultiplier(data)))
+		math.max(1, math.round(caught.value * zone.multiplier * active.valueBonus * size * Boosts.coinMultiplier(data)))
 
 	-- First catch of a species: bonus coins and a spot in the index.
-	local key = `{zone.id}/{fish.name}`
+	local key = `{zone.id}/{caught.name}`
 	local newFish = not data.index[key]
 	local bonus = 0
 	if newFish then
-		bonus = fish.value * zone.multiplier * Config.NewFishBonus
+		bonus = caught.value * zone.multiplier * Config.NewFishBonus
 	end
 	data.index[key] = (data.index[key] or 0) + 1
 
@@ -376,13 +429,13 @@ function land(player: Player, active: Cast): CatchResult
 		Progression.badge(player, "FirstMythical")
 	end
 	if tier.tier >= Config.AnnounceTier then
-		Remotes.Announce:FireAllClients(`{player.DisplayName} fångade {fish.name} ({tier.label})!`, fish.rarity)
+		Remotes.Announce:FireAllClients(`{player.DisplayName} fångade {caught.name} ({tier.label})!`, caught.rarity)
 	end
 
 	return {
 		ok = true,
-		fish = fish.name,
-		rarity = fish.rarity,
+		fish = caught.name,
+		rarity = caught.rarity,
 		coins = coins,
 		size = size,
 		newFish = newFish,

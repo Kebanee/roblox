@@ -33,14 +33,12 @@ function Tutorial.start()
 				text = "Tryck 1 (eller på spöet nere till vänster) för att ta fram spöet"
 			elseif phase == "idle" or phase == "casting" then
 				text = "Gå till kanten av ön, titta ut mot vattnet och klicka"
-			elseif phase == "waiting" then
-				text = "Vänta … klicka INTE när det bara nafsar. Vänta på !"
-			elseif phase == "bite" then
-				text = "KLICKA NU!"
+			elseif phase == "sinking" then
+				text = "Betet sjunker …"
 			elseif phase == "reeling" then
 				text = "Håll inne så att fisken stannar i det gröna fältet!"
 			else
-				text = ""
+				text = "" -- the underwater view and others show their own hint
 			end
 			hint.Text = text
 			hint.Visible = state ~= nil and text ~= ""

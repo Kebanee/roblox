@@ -19,8 +19,10 @@ export type Zone = {
 	fish: { Fish },
 }
 
--- Half-size of the square area (island + water) that counts as being in a zone.
-local AREA_HALF_SIZE = 150
+-- Half-size of the square area that counts as being in a zone. Each zone is
+-- a lake closed in by mountains (World.luau), far enough apart that you
+-- never see the next one.
+local AREA_HALF_SIZE = 260
 -- Radius of each round island. Fishing needs the bobber to land outside it, on water.
 local ISLAND_RADIUS = 40
 
@@ -48,7 +50,7 @@ local list: { Zone } = {
 		price = 1000,
 		multiplier = 3,
 		depth = 150,
-		position = Vector3.new(600, 0, 0),
+		position = Vector3.new(1000, 0, 0),
 		islandColor = Color3.fromRGB(235, 215, 150),
 		fish = {
 			{ name = "Clownfisk", rarity = "Common", value = 5 },
@@ -65,7 +67,7 @@ local list: { Zone } = {
 		price = 10000,
 		multiplier = 10,
 		depth = 400,
-		position = Vector3.new(1200, 0, 0),
+		position = Vector3.new(2000, 0, 0),
 		islandColor = Color3.fromRGB(60, 50, 50),
 		fish = {
 			{ name = "Askfisk", rarity = "Common", value = 5 },
@@ -82,7 +84,7 @@ local list: { Zone } = {
 		price = 100000,
 		multiplier = 30,
 		depth = 800,
-		position = Vector3.new(1800, 0, 0),
+		position = Vector3.new(3000, 0, 0),
 		islandColor = Color3.fromRGB(225, 240, 250),
 		fish = {
 			{ name = "Sill", rarity = "Common", value = 5 },
@@ -99,7 +101,7 @@ local list: { Zone } = {
 		price = 1000000,
 		multiplier = 100,
 		depth = 2000,
-		position = Vector3.new(2400, 0, 0),
+		position = Vector3.new(4000, 0, 0),
 		islandColor = Color3.fromRGB(40, 30, 70),
 		fish = {
 			{ name = "Lyktfisk", rarity = "Common", value = 5 },

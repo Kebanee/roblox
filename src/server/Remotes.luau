@@ -35,7 +35,6 @@ local Remotes = {
 	Upgrade = fn("Upgrade"),
 	StateChanged = event("StateChanged"),
 	-- Server to client: the fish bites now, click to hook it.
-	Bite = event("Bite"),
 	-- Server to client: the cast ended without a catch (reason as text).
 	CastEnded = event("CastEnded"),
 	-- Server to client: a fish was landed without a click (Autofiske).

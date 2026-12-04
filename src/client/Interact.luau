@@ -7,6 +7,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local TextChatService = game:GetService("TextChatService")
 
 local Ui = require(script.Parent.Ui)
+local Sounds = require(script.Parent.Sounds)
 
 local BOUNCE_SPEED = 95
 
@@ -57,6 +58,7 @@ function Interact.start(panels: { [string]: Frame })
 				lastBounce = os.clock()
 				local v = root.AssemblyLinearVelocity
 				root.AssemblyLinearVelocity = Vector3.new(v.X, BOUNCE_SPEED, v.Z)
+				Sounds.play("Bounce")
 			end
 		end)
 	end

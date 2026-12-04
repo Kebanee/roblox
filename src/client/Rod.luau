@@ -1,9 +1,9 @@
 --!strict
 -- Everything the player sees and does while fishing:
--- click to cast (the bobber flies out in an arc and splashes down), watch it
--- bob and twitch while fish nibble, click when it dives under with a "!" to
--- hook the fish, and see the catch fly up out of the water.
--- The server decides when the fish bites and whether the click counted.
+-- click to cast (the bobber flies out in an arc and splashes down), the line
+-- sinks, then the underwater view opens and the player steers the lure onto
+-- a fish. Rare fish are reeled in after that; the catch jumps out of the water.
+-- The server rolls the fish and checks every step.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,32 +16,33 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local CatchPopup = require(script.Parent.CatchPopup)
 local Feel = require(script.Parent.Feel)
+local Juice = require(script.Parent.Juice)
 local Reel = require(script.Parent.Reel)
+local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
+local Underwater = require(script.Parent.Underwater)
 
 local TOOL_NAME = "Fiskespö"
 local ARC_SECONDS = 0.6
 local ARC_HEIGHT = 7
-local SPLASH_SOUND = "rbxasset://sounds/impact_water.mp3"
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local castRemote = remotes:WaitForChild("Cast") :: RemoteFunction
 local hookRemote = remotes:WaitForChild("Hook") :: RemoteFunction
-local biteEvent = remotes:WaitForChild("Bite") :: RemoteEvent
 local endedEvent = remotes:WaitForChild("CastEnded") :: RemoteEvent
 local caughtEvent = remotes:WaitForChild("Caught") :: RemoteEvent
 local reelRemote = remotes:WaitForChild("Reel") :: RemoteFunction
 
-local rng = Random.new()
-
--- idle -> casting (waiting for the server) -> waiting (bobber out) -> bite -> hooking -> idle
+-- idle -> casting (waiting for the server) -> sinking -> underwater -> hooking
+-- -> reeling (rare fish) -> idle. "ending" waits for the server to close a
+-- cast whose time ran out; "auto" waits for Autofiske to land the fish.
 local phase = "idle"
+-- Counts casts, so a step that waited can tell if its cast is still the current one.
+local castCount = 0
 local bobber: BasePart? = nil
 local stepper: RBXScriptConnection? = nil
-local alert: BillboardGui? = nil
 local splash: ParticleEmitter? = nil
-local sound: Sound? = nil
 
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -57,10 +58,7 @@ local function splashAt(amount: number)
 	if splash then
 		splash:Emit(amount)
 	end
-	if sound then
-		sound.PlaybackSpeed = rng:NextNumber(0.9, 1.15)
-		sound:Play()
-	end
+	Sounds.play("Splash")
 end
 
 -- Local-only splash effects on the bobber.
@@ -80,24 +78,18 @@ local function addEffects(part: BasePart)
 	emitter.Acceleration = Vector3.new(0, -35, 0)
 	emitter.Parent = attachment
 	splash = emitter
-	local s = Instance.new("Sound")
-	s.SoundId = SPLASH_SOUND
-	s.Volume = 0.5
-	s.RollOffMaxDistance = 80
-	s.Parent = part
-	sound = s
-end
-
-local function showAlert(part: BasePart)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(60, 60)
-	gui.StudsOffset = Vector3.new(0, 2.5, 0)
-	gui.AlwaysOnTop = true
-	local label = Ui.label({ Text = "!", Size = UDim2.fromScale(1, 1), TextColor3 = Ui.Colors.Gold })
-	label.TextStrokeTransparency = 0
-	label.Parent = gui
-	gui.Parent = part
-	alert = gui
+	-- A ring of ripples while the line is in the water.
+	local ripple = Instance.new("ParticleEmitter")
+	ripple.Name = "Ripple"
+	ripple.Rate = 2
+	ripple.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	ripple.Transparency = NumberSequence.new(0.5, 1)
+	ripple.Size = NumberSequence.new(0.5, 4)
+	ripple.Lifetime = NumberRange.new(1.2)
+	ripple.Speed = NumberRange.new(0)
+	ripple.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	ripple.EmissionDirection = Enum.NormalId.Top
+	ripple.Parent = attachment
 end
 
 local function stopVisuals()
@@ -105,22 +97,22 @@ local function stopVisuals()
 		stepper:Disconnect()
 		stepper = nil
 	end
-	if alert then
-		alert:Destroy()
-		alert = nil
-	end
 	bobber = nil
 	splash = nil
-	sound = nil
 	Feel.surface()
 end
 
--- Moves the bobber every frame: arc out, then bob, twitch on nibbles, dive on the bite.
+local function reset()
+	Reel.cancel()
+	Underwater.cancel()
+	stopVisuals()
+	phase = "idle"
+end
+
+-- Moves the bobber every frame: arc out, then bob; pulled under while a fish is on.
 local function animate(part: BasePart, from: Vector3, target: Vector3)
 	local start = os.clock()
 	local landed = false
-	local nextNibble = start + ARC_SECONDS + rng:NextNumber(1, 2.5)
-	local nibbleUntil = 0
 	stepper = RunService.RenderStepped:Connect(function()
 		if not part.Parent then
 			return
@@ -137,20 +129,11 @@ local function animate(part: BasePart, from: Vector3, target: Vector3)
 			landed = true
 			splashAt(14)
 		end
-
 		local dip = math.sin(now * 2.5) * 0.08
-		if phase == "bite" or phase == "reeling" then
-			-- Pulled under and jerking.
+		if phase == "hooking" or phase == "reeling" then
 			dip = -0.9 + math.sin(now * 25) * 0.15
-		elseif phase == "waiting" then
-			if now >= nextNibble then
-				nibbleUntil = now + 0.15
-				nextNibble = now + rng:NextNumber(0.8, 2.5)
-				splashAt(3)
-			end
-			if now < nibbleUntil then
-				dip -= 0.3
-			end
+		elseif phase == "underwater" then
+			dip = -0.25 + math.sin(now * 6) * 0.06
 		end
 		part.CFrame = CFrame.new(target + Vector3.new(0, dip, 0))
 	end)
@@ -178,70 +161,41 @@ local function catchEffect(from: Vector3, rarity: Rarity.Tier)
 	end)
 end
 
-local function startCast(tool: Tool)
-	phase = "casting"
-	swing(tool)
-	local tip = tool:FindFirstChild("Tip", true) :: Attachment?
-	local result: Types.CastResult = castRemote:InvokeServer()
-	if not result.ok or not result.target then
-		Ui.toast(result.reason or "Det gick inte.", Ui.Colors.Bad)
-		phase = "idle"
-		return
-	end
-	if phase ~= "casting" then
-		return -- the cast already ended while we waited
-	end
-	phase = "waiting"
-	local character = player.Character
-	local zone = character and Zones.At(character:GetPivot().Position)
-	Feel.dive(result.depth or 0, if zone then zone.depth else 1, ARC_SECONDS + (result.sinkSeconds or 0))
-	if result.boss then
-		Ui.toast(`{result.boss} lurar i vattnet! Varje vevning träffar den.`, Ui.Colors.Bad, 3)
-	end
-	local part = Workspace:WaitForChild(`Bobber_{player.UserId}`, 3) :: BasePart?
-	if not part or phase == "idle" then
-		return
-	end
-	bobber = part
-	addEffects(part)
-	local from = if tip then tip.WorldPosition else result.target
-	animate(part, from, result.target)
-	-- The bite may already have arrived while the bobber replicated.
-	if phase == "bite" then
-		showAlert(part)
-	end
-end
-
 local function showCatch(result: Types.CatchResult, at: Vector3?)
 	if not result.ok then
+		Sounds.play("Fail")
 		Ui.toast(result.reason or "Det gick inte.", Ui.Colors.Bad)
 		return
 	end
 	local tier = Rarity.ByName[result.rarity or "Common"]
 	if at then
 		catchEffect(at, tier)
+		splashAt(24)
 	end
 	CatchPopup.show(result)
+	Juice.floatText(`+{(result.coins or 0) + (result.bonus or 0)}`, Ui.Colors.Gold)
+	Sounds.play("Coin")
 	if tier.tier >= 3 then
+		Sounds.play("Fanfare")
 		Feel.flash(tier.color)
 		Feel.shake(0.4, 0.4)
 	end
+	if tier.tier >= 4 then
+		Juice.confetti()
+	end
 end
 
-local function hookFish(tool: Tool)
-	local wasBite = phase == "bite"
+-- After the hook: reel rare fish and bosses in, then show what happened.
+local function finishHook(tool: Tool, index: number)
 	phase = "hooking"
 	swing(tool)
+	Sounds.play("Hook")
+	Feel.shake(0.2, 0.25)
 	local at = if bobber then bobber.Position else nil
-	local result: Types.CatchResult = hookRemote:InvokeServer()
+	local result: Types.CatchResult = hookRemote:InvokeServer(index)
 	local reel = result.reel
 	if result.ok and reel then
-		-- Hooked: reel it in. The bobber keeps jerking meanwhile.
 		phase = "reeling"
-		if alert then
-			alert:Destroy()
-			alert = nil
-		end
 		local won = Reel.play(reel.tier, reel.zone, reel.boss == true)
 		if won == nil then
 			return -- the cast was cancelled (rod put away, or the server ended it)
@@ -251,17 +205,77 @@ local function hookFish(tool: Tool)
 	end
 	stopVisuals()
 	phase = "idle"
-	if not result.ok then
-		Ui.toast(result.reason or "Det gick inte.", if wasBite then Ui.Colors.Bad else Ui.Colors.Muted)
-		return
-	end
-	if result.bossHit then
+	if result.ok and result.bossHit then
+		Sounds.play("Boom")
 		Feel.shake(0.6, 0.5)
 		Feel.flash(Color3.fromRGB(255, 80, 60))
+		Juice.floatText(`−{result.bossHit} HP`, Color3.fromRGB(255, 90, 70))
 		Ui.toast(`Träff på {result.bossName}! −{result.bossHit} HP`, Color3.fromRGB(255, 120, 90), 3)
 		return
 	end
 	showCatch(result, at)
+end
+
+local function startCast(tool: Tool)
+	phase = "casting"
+	castCount += 1
+	local myCast = castCount
+	swing(tool)
+	Sounds.play("Whoosh")
+	local tip = tool:FindFirstChild("Tip", true) :: Attachment?
+	local result: Types.CastResult = castRemote:InvokeServer()
+	if not result.ok or not result.target or not result.school then
+		Ui.toast(result.reason or "Det gick inte.", Ui.Colors.Bad)
+		phase = "idle"
+		return
+	end
+	if phase ~= "casting" or castCount ~= myCast then
+		return -- the cast already ended while we waited
+	end
+	phase = "sinking"
+	local character = player.Character
+	local zone = character and Zones.At(character:GetPivot().Position)
+	local maxDepth = if zone then zone.depth else 1
+	local depth = result.depth or 0
+	local sink = result.sinkSeconds or 0
+	Feel.dive(depth, maxDepth, ARC_SECONDS + sink)
+	if result.boss then
+		Ui.toast(`{result.boss} lurar i vattnet! Hitta den bland fiskarna.`, Ui.Colors.Bad, 3)
+	end
+	local part = Workspace:WaitForChild(`Bobber_{player.UserId}`, 3) :: BasePart?
+	if part and phase == "sinking" and castCount == myCast then
+		bobber = part
+		addEffects(part)
+		local from = if tip then tip.WorldPosition else result.target
+		animate(part, from, result.target)
+	end
+
+	task.wait(ARC_SECONDS + sink)
+	if phase ~= "sinking" or castCount ~= myCast then
+		return
+	end
+	local state = State.current
+	if state and state.passes.AutoFish then
+		phase = "auto" -- the server lands a fish by itself
+		return
+	end
+	phase = "underwater"
+	Sounds.play("Bubble")
+	local index = Underwater.play(
+		result.school,
+		result.seconds or 12,
+		result.lureSpeed or 1,
+		if state then state.lure else "",
+		math.clamp(depth / 600, 0, 1)
+	)
+	if phase ~= "underwater" or castCount ~= myCast then
+		return -- cancelled while the view was open
+	end
+	if not index then
+		phase = "ending" -- time ran out: the server says so in a moment
+		return
+	end
+	finishHook(tool, index)
 end
 
 -- The rod the character is holding, if any.
@@ -274,8 +288,6 @@ end
 local function onActivated(tool: Tool)
 	if phase == "idle" then
 		startCast(tool)
-	elseif phase == "waiting" or phase == "bite" then
-		hookFish(tool)
 	end
 end
 
@@ -290,7 +302,8 @@ end
 
 local Rod = {}
 
--- Where the player is in a cast: idle, casting, waiting, bite or hooking.
+-- Where the player is in a cast: idle, casting, sinking, underwater, hooking,
+-- reeling, ending or auto.
 function Rod.phase(): string
 	return phase
 end
@@ -300,19 +313,6 @@ function Rod.holding(): boolean
 end
 
 function Rod.start()
-	biteEvent.OnClientEvent:Connect(function()
-		if phase ~= "waiting" then
-			return
-		end
-		phase = "bite"
-		Feel.shake(0.25, 0.35)
-		if bobber then
-			showAlert(bobber)
-			splashAt(20)
-		end
-		Ui.toast("NAPP! Klicka nu!", Ui.Colors.Gold, 1.2)
-	end)
-
 	-- Autofiske: the server landed the fish; show it and cast again.
 	caughtEvent.OnClientEvent:Connect(function(result: Types.CatchResult)
 		local at = if bobber then bobber.Position else nil
@@ -331,9 +331,8 @@ function Rod.start()
 	end)
 
 	endedEvent.OnClientEvent:Connect(function(reason: string)
-		Reel.cancel()
-		stopVisuals()
-		phase = "idle"
+		reset()
+		Sounds.play("Fail")
 		Ui.toast(reason, Ui.Colors.Muted)
 	end)
 
@@ -344,8 +343,7 @@ function Rod.start()
 	end
 	local function onCharacter(character: Model)
 		-- A new life starts with nothing in the water.
-		stopVisuals()
-		phase = "idle"
+		reset()
 		character.ChildAdded:Connect(hook)
 		for _, child in character:GetChildren() do
 			hook(child)

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Ui = require(script.Parent.Ui)
@@ -14,7 +15,7 @@ local Ui = require(script.Parent.Ui)
 local player = Players.LocalPlayer
 local rng = Random.new()
 
-type Mood = { color: Color3, decay: Color3, density: number, haze: number, tint: Color3 }
+type Mood = { color: Color3, decay: Color3, density: number, haze: number, tint: Color3, water: Color3 }
 
 local DEFAULT_MOOD: Mood = {
 	color = Color3.fromRGB(199, 219, 242),
@@ -22,6 +23,7 @@ local DEFAULT_MOOD: Mood = {
 	density = 0.3,
 	haze = 1.2,
 	tint = Color3.new(1, 1, 1),
+	water = Color3.fromRGB(25, 120, 160),
 }
 
 local MOODS: { [string]: Mood } = {
@@ -32,6 +34,7 @@ local MOODS: { [string]: Mood } = {
 		density = 0.28,
 		haze = 1,
 		tint = Color3.fromRGB(245, 255, 252),
+		water = Color3.fromRGB(20, 190, 200),
 	},
 	Volcano = {
 		color = Color3.fromRGB(255, 170, 120),
@@ -39,6 +42,7 @@ local MOODS: { [string]: Mood } = {
 		density = 0.42,
 		haze = 2.2,
 		tint = Color3.fromRGB(255, 225, 205),
+		water = Color3.fromRGB(110, 70, 50),
 	},
 	Fjord = {
 		color = Color3.fromRGB(230, 240, 255),
@@ -46,6 +50,7 @@ local MOODS: { [string]: Mood } = {
 		density = 0.45,
 		haze = 2.5,
 		tint = Color3.fromRGB(235, 245, 255),
+		water = Color3.fromRGB(70, 130, 170),
 	},
 	Abyss = {
 		color = Color3.fromRGB(120, 80, 170),
@@ -53,6 +58,7 @@ local MOODS: { [string]: Mood } = {
 		density = 0.55,
 		haze = 2.8,
 		tint = Color3.fromRGB(215, 195, 255),
+		water = Color3.fromRGB(35, 20, 80),
 	},
 }
 
@@ -196,6 +202,7 @@ function Feel.start()
 				if grade then
 					TweenService:Create(grade, info, { TintColor = mood.tint }):Play()
 				end
+				TweenService:Create(Workspace.Terrain, info, { WaterColor = mood.water }):Play()
 			end
 			task.wait(1)
 		end

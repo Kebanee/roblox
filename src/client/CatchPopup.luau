@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ItemView = require(script.Parent.ItemView)
+local Juice = require(script.Parent.Juice)
 local Ui = require(script.Parent.Ui)
 
 local current: Frame? = nil
@@ -18,6 +19,10 @@ function CatchPopup.show(result: Types.CatchResult)
 		current:Destroy()
 	end
 	local tier = Rarity.ByName[result.rarity or "Common"]
+	-- Epic and rarer get spinning light rays behind the card.
+	local rays = if tier.tier >= 2
+		then Juice.rays(UDim2.fromScale(0.5, 0.32), tier.color, 420 + tier.tier * 60)
+		else nil
 	local card: Frame = Ui.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.32),
@@ -33,6 +38,15 @@ function CatchPopup.show(result: Types.CatchResult)
 		}),
 	})
 	current = card
+	if rays then
+		local raysScale: UIScale = Ui.new("UIScale", { Scale = 0, Parent = rays })
+		TweenService
+			:Create(raysScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+		card.Destroying:Once(function()
+			rays:Destroy()
+		end)
+	end
 	local stroke: UIStroke = Ui.new("UIStroke", { Color = tier.color, Thickness = 3 + tier.tier, Parent = card })
 	local scale: UIScale = Ui.new("UIScale", { Scale = 0.3, Parent = card })
 

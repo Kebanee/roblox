@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Sounds = require(script.Parent.Sounds)
+
 local Ui = {}
 
 Ui.Colors = {
@@ -79,6 +81,7 @@ function Ui.button(text: string, color: Color3, props: { [string]: any }): TextB
 		TweenService:Create(scale, quick, { Scale = 1 }):Play()
 	end)
 	button.MouseButton1Down:Connect(function()
+		Sounds.play("Click")
 		TweenService:Create(scale, quick, { Scale = 0.92 }):Play()
 	end)
 	button.MouseButton1Up:Connect(function()
