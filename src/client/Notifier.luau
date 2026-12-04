@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Day = require(ReplicatedStorage.Shared.Day)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -58,6 +59,19 @@ function Notifier.start()
 	})
 	Ui.corner(10).Parent = banner
 
+	-- Boss banner, under the event banner.
+	local bossBanner = Ui.label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 52),
+		Size = UDim2.fromOffset(520, 34),
+		BackgroundColor3 = Color3.fromRGB(70, 15, 15),
+		BackgroundTransparency = 0.15,
+		TextColor3 = Color3.fromRGB(255, 120, 100),
+		Visible = false,
+		Parent = Ui.Screen,
+	})
+	Ui.corner(10).Parent = bossBanner
+
 	-- Active boosts, top right.
 	local boosts = Ui.label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -88,6 +102,20 @@ function Notifier.start()
 				banner.Text = ""
 			end
 			banner.Visible = banner.Text ~= ""
+
+			local bossZone = ReplicatedStorage:GetAttribute("BossZone")
+			local bossEnds = ReplicatedStorage:GetAttribute("BossEndsAt")
+			if typeof(bossZone) == "string" and typeof(bossEnds) == "number" and Zones.ById[bossZone] then
+				local hp = ReplicatedStorage:GetAttribute("BossHp") or 0
+				local maxHp = ReplicatedStorage:GetAttribute("BossMaxHp") or 0
+				local name = ReplicatedStorage:GetAttribute("BossName")
+				bossBanner.Text = `BOSS: {name} vid {Zones.ById[bossZone].name}  {math.ceil(hp)}/{maxHp} HP · {clock(
+					bossEnds - now
+				)}`
+				bossBanner.Visible = true
+			else
+				bossBanner.Visible = false
+			end
 
 			local lines = {}
 			local state = State.current

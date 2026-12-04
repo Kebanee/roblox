@@ -20,7 +20,7 @@ Köp i Studio är testköp och kostar inga Robux.
 
 ## 3. Skapa badges
 
-Creator Hub → ditt spel → Associated Items → Badges. Skapa fyra: Välkommen, Första Mythical, Alla zoner och Återfödd. Klistra in id:na under `Badges` i `src/shared/Config.luau`. Att skapa badges kan kosta Robux; spelet fungerar utan dem.
+Creator Hub → ditt spel → Associated Items → Badges. Skapa fem: Välkommen, Första Mythical, Alla zoner, Återfödd och Bossjägare. Klistra in id:na under `Badges` i `src/shared/Config.luau`. Att skapa badges kan kosta Robux; spelet fungerar utan dem.
 
 ## 4. Det som påverkar om spelet hittas
 

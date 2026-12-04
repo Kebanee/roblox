@@ -10,10 +10,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 local ItemModels = require(ReplicatedStorage.Shared.ItemModels)
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local CatchPopup = require(script.Parent.CatchPopup)
+local Feel = require(script.Parent.Feel)
 local Reel = require(script.Parent.Reel)
 local Ui = require(script.Parent.Ui)
 
@@ -110,6 +112,7 @@ local function stopVisuals()
 	bobber = nil
 	splash = nil
 	sound = nil
+	Feel.surface()
 end
 
 -- Moves the bobber every frame: arc out, then bob, twitch on nibbles, dive on the bite.
@@ -189,6 +192,12 @@ local function startCast(tool: Tool)
 		return -- the cast already ended while we waited
 	end
 	phase = "waiting"
+	local character = player.Character
+	local zone = character and Zones.At(character:GetPivot().Position)
+	Feel.dive(result.depth or 0, if zone then zone.depth else 1, ARC_SECONDS + (result.sinkSeconds or 0))
+	if result.boss then
+		Ui.toast(`{result.boss} lurar i vattnet! Varje vevning träffar den.`, Ui.Colors.Bad, 3)
+	end
 	local part = Workspace:WaitForChild(`Bobber_{player.UserId}`, 3) :: BasePart?
 	if not part or phase == "idle" then
 		return
@@ -213,6 +222,10 @@ local function showCatch(result: Types.CatchResult, at: Vector3?)
 		catchEffect(at, tier)
 	end
 	CatchPopup.show(result)
+	if tier.tier >= 3 then
+		Feel.flash(tier.color)
+		Feel.shake(0.4, 0.4)
+	end
 end
 
 local function hookFish(tool: Tool)
@@ -229,7 +242,7 @@ local function hookFish(tool: Tool)
 			alert:Destroy()
 			alert = nil
 		end
-		local won = Reel.play(reel.tier, reel.zone)
+		local won = Reel.play(reel.tier, reel.zone, reel.boss == true)
 		if won == nil then
 			return -- the cast was cancelled (rod put away, or the server ended it)
 		end
@@ -240,6 +253,12 @@ local function hookFish(tool: Tool)
 	phase = "idle"
 	if not result.ok then
 		Ui.toast(result.reason or "Det gick inte.", if wasBite then Ui.Colors.Bad else Ui.Colors.Muted)
+		return
+	end
+	if result.bossHit then
+		Feel.shake(0.6, 0.5)
+		Feel.flash(Color3.fromRGB(255, 80, 60))
+		Ui.toast(`Träff på {result.bossName}! −{result.bossHit} HP`, Color3.fromRGB(255, 120, 90), 3)
 		return
 	end
 	showCatch(result, at)
@@ -286,6 +305,7 @@ function Rod.start()
 			return
 		end
 		phase = "bite"
+		Feel.shake(0.25, 0.35)
 		if bobber then
 			showAlert(bobber)
 			splashAt(20)

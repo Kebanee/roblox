@@ -1,21 +1,27 @@
 --!strict
--- Lists owned rods and lures and lets the player equip them.
+-- Lists owned rods and lures with their level, and lets the player equip
+-- and upgrade them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Shared.Items)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local ItemView = require(script.Parent.ItemView)
 local Ui = require(script.Parent.Ui)
 
-local equipRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local equipRemote = remotes:WaitForChild("Equip") :: RemoteFunction
+local upgradeRemote = remotes:WaitForChild("Upgrade") :: RemoteFunction
 
-local function describe(item: Items.Item): string
+local function describe(item: Items.Item, level: number): string
 	if item.kind == "Rod" then
-		return `Fart ×{item.speed} · Tur +{math.round(item.luck * 100)}%`
+		local s = Stats.rod(item.id, level)
+		return `{s.depth} m · Tur +{math.round(s.luck * 100)}% · Kraft {s.power}`
 	end
-	return `Tur +{math.round(item.luck * 100)}% · Värde ×{item.value}`
+	local s = Stats.lure(item.id, level)
+	return `Tur +{math.round(s.luck * 100)}% · Värde ×{string.format("%.2f", s.value)}`
 end
 
 local Inventory = {}
@@ -32,7 +38,7 @@ function Inventory.build(): Frame
 		Parent = panel.content,
 	}, {
 		Ui.new("UIGridLayout", {
-			CellSize = UDim2.fromOffset(160, 196),
+			CellSize = UDim2.fromOffset(200, 196),
 			CellPadding = UDim2.fromOffset(10, 10),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -42,6 +48,9 @@ function Inventory.build(): Frame
 	local lastKey = ""
 	local function render(state: Types.State)
 		local parts = { state.rod, state.lure }
+		for id, level in state.levels do
+			table.insert(parts, `{id}={level}`)
+		end
 		for _, item in Items.List do
 			if state.owned[item.id] then
 				table.insert(parts, item.id)
@@ -67,9 +76,10 @@ function Inventory.build(): Frame
 					LayoutOrder = kindOrder + (4 - tier.tier) * 10 + index,
 					Parent = list,
 				})
+				local level = state.levels[item.id] or 1
 				local c = Ui.itemCard(
-					item.name,
-					describe(item),
+					`{item.name}  Nv {level}`,
+					describe(item, level),
 					tier.color,
 					UDim2.new(1, 0, 0, 148),
 					ItemView.item(item.id, true)
@@ -81,10 +91,24 @@ function Inventory.build(): Frame
 					if equipped then Ui.Colors.Good else Ui.Colors.Accent,
 					{
 						Position = UDim2.fromOffset(0, 154),
-						Size = UDim2.new(1, 0, 0, 38),
+						Size = UDim2.new(0.48, 0, 0, 38),
 						Parent = cell,
 					}
 				)
+				local cost = Stats.upgradeCost(item.id, level)
+				local upgrade = Ui.button(if cost then `↑ {cost}` else "Max", Color3.fromRGB(200, 130, 30), {
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, 0, 0, 154),
+					Size = UDim2.new(0.48, 0, 0, 38),
+					Parent = cell,
+				})
+				upgrade.Activated:Connect(function()
+					if not cost then
+						return
+					end
+					local answer: Types.ActionResult = upgradeRemote:InvokeServer(item.id)
+					Ui.toast(answer.reason or "", if answer.ok then Ui.Colors.Gold else Ui.Colors.Bad)
+				end)
 				button.Activated:Connect(function()
 					if equipped then
 						return

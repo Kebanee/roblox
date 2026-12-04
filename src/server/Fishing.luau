@@ -9,12 +9,13 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ItemModels = require(ReplicatedStorage.Shared.ItemModels)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Boosts = require(script.Parent.Boosts)
+local Bosses = require(script.Parent.Bosses)
 local PlayerData = require(script.Parent.PlayerData)
 local Progression = require(script.Parent.Progression)
 local Remotes = require(script.Parent.Remotes)
@@ -37,7 +38,11 @@ type Cast = {
 	luck: number,
 	valueBonus: number,
 	rodSpeed: number,
+	depth: number, -- metres the line reaches
+	power: number, -- boss damage per successful reel
 	biteTime: number?,
+	-- Set when the hook caught a boss instead of a fish.
+	bossTarget: boolean?,
 	-- Set once hooked: the fish's rarity is decided, the reeling minigame runs.
 	rarity: string?,
 	reelStart: number?,
@@ -194,8 +199,10 @@ local function cast(player: Player): CastResult
 		return fail("Gå närmare vattnet och titta ut mot det.")
 	end
 
-	local rod = Items.ById[data.rod]
-	local lure = Items.ById[data.lure]
+	local rod = Stats.rod(data.rod, data.levels[data.rod] or 1)
+	local lure = Stats.lure(data.lure, data.levels[data.lure] or 1)
+	local depth = math.min(rod.depth, zone.depth)
+	local sinkSeconds = Config.SinkSeconds * depth / zone.depth
 
 	nextToken += 1
 	local token = nextToken
@@ -203,13 +210,15 @@ local function cast(player: Player): CastResult
 		token = token,
 		bobber = makeBobber(player, target, tip :: Attachment),
 		zone = zone,
-		luck = rod.luck + (if lure then lure.luck else 0),
-		valueBonus = if lure then lure.value else 1,
+		luck = rod.luck + lure.luck,
+		valueBonus = lure.value,
 		rodSpeed = rod.speed,
+		depth = depth,
+		power = rod.power,
 	}
 	Progression.step(player, data, "FirstCast")
 
-	local wait = rng:NextNumber(Config.BiteTimeMin, Config.BiteTimeMax) * rod.speed
+	local wait = rng:NextNumber(Config.BiteTimeMin, Config.BiteTimeMax) * rod.speed + sinkSeconds
 	task.delay(wait, function()
 		local active = casts[player]
 		if not active or active.token ~= token then
@@ -235,7 +244,24 @@ local function cast(player: Player): CastResult
 		end)
 	end)
 
-	return { ok = true, target = target }
+	return {
+		ok = true,
+		target = target,
+		depth = depth,
+		sinkSeconds = sinkSeconds,
+		boss = Bosses.activeIn(zone.id),
+	}
+end
+
+-- Rolls a fish rarity, leaving out tiers that live deeper than the line reaches.
+local function rollRarity(data: Types.State, active: Cast): string
+	local weights = Roll.fishWeights(Boosts.luck(data, active.luck))
+	for _, tier in Rarity.Order do
+		if tier.tier > 0 and Stats.fishDepth(active.zone, tier.tier) > active.depth then
+			weights[tier.name] = nil
+		end
+	end
+	return Roll.weighted(weights, rng)
 end
 
 local function hook(player: Player): CatchResult
@@ -261,19 +287,21 @@ local function hook(player: Player): CatchResult
 		return { ok = false, reason = "Ingen data." }
 	end
 
-	-- Hooked: decide the fish now so the minigame can be as hard as the fish is rare.
-	local rarity = Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
-	active.rarity = rarity
 	active.reelStart = os.clock()
 	-- Faster rods (lower speed) give a wider catch zone.
 	local rodBonus = math.clamp((1 - active.rodSpeed) / 0.65, 0, 1)
-	return {
-		ok = true,
-		reel = {
-			tier = Rarity.ByName[rarity].tier,
-			zone = Config.ReelZoneBase + rodBonus * Config.ReelZoneFromRod,
-		},
-	}
+	local zoneSize = Config.ReelZoneBase + rodBonus * Config.ReelZoneFromRod
+
+	-- A boss in this zone takes the bait: reel as hard as for a Mythical.
+	if Bosses.activeIn(active.zone.id) then
+		active.bossTarget = true
+		return { ok = true, reel = { tier = 4, zone = zoneSize, boss = true } }
+	end
+
+	-- Hooked: decide the fish now so the minigame can be as hard as the fish is rare.
+	local rarity = rollRarity(data, active)
+	active.rarity = rarity
+	return { ok = true, reel = { tier = Rarity.ByName[rarity].tier, zone = zoneSize } }
 end
 
 -- The client says whether the reeling minigame was won.
@@ -290,6 +318,14 @@ local function reel(player: Player, won: unknown): CatchResult
 	if elapsed < Config.ReelMinSeconds or elapsed > Config.ReelMaxSeconds then
 		return { ok = false, reason = "Fisken slet sig loss!" }
 	end
+	if active.bossTarget then
+		local bossName = Bosses.activeIn(active.zone.id)
+		local dealt = Bosses.hit(player, active.zone.id, active.power)
+		if dealt > 0 then
+			return { ok = true, bossHit = dealt, bossName = bossName }
+		end
+		-- The boss was beaten or left while we reeled: land an ordinary fish instead.
+	end
 	return land(player, active)
 end
 
@@ -300,7 +336,7 @@ function land(player: Player, active: Cast): CatchResult
 		return { ok = false, reason = "Ingen data." }
 	end
 	local zone = active.zone
-	local rarity = active.rarity or Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
+	local rarity = active.rarity or rollRarity(data, active)
 	local candidates = {}
 	for _, fish in zone.fish do
 		if fish.rarity == rarity then

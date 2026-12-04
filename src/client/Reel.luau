@@ -30,7 +30,7 @@ function Reel.active(): boolean
 end
 
 -- Runs the minigame and returns true (landed), false (lost) or nil (cancelled).
-function Reel.play(tier: number, zoneSize: number): boolean?
+function Reel.play(tier: number, zoneSize: number, boss: boolean?): boolean?
 	running = true
 	cancelled = false
 	local rarity = Rarity.Order[tier + 1] or Rarity.Order[1]
@@ -45,9 +45,11 @@ function Reel.play(tier: number, zoneSize: number): boolean?
 		Parent = Ui.Screen,
 	}, { Ui.corner(12), Ui.new("UIStroke", { Color = rarity.color, Thickness = 3 }) })
 	Ui.label({
-		Text = if UserInputService.TouchEnabled
-			then "Håll fingret på skärmen för att veva!"
+		Text = if boss
+			then "BOSS! Håll den i det gröna för att träffa!"
+			elseif UserInputService.TouchEnabled then "Håll fingret på skärmen för att veva!"
 			else "Håll inne musknappen för att veva!",
+		TextColor3 = if boss then Color3.fromRGB(255, 90, 80) else Ui.Colors.Text,
 		Position = UDim2.fromOffset(10, 6),
 		Size = UDim2.fromOffset(BAR_WIDTH, 26),
 		Parent = box,

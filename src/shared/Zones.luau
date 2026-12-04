@@ -11,6 +11,8 @@ export type Zone = {
 	name: string,
 	price: number,
 	multiplier: number,
+	-- Deepest water in metres; rarer fish live further down.
+	depth: number,
 	-- Island centre in the world. Zones sit far apart along X.
 	position: Vector3,
 	islandColor: Color3,
@@ -28,6 +30,7 @@ local list: { Zone } = {
 		name = "Startsjön",
 		price = 0,
 		multiplier = 1,
+		depth = 50,
 		position = Vector3.new(0, 0, 0),
 		islandColor = Color3.fromRGB(90, 170, 70),
 		fish = {
@@ -44,6 +47,7 @@ local list: { Zone } = {
 		name = "Korallrevet",
 		price = 1000,
 		multiplier = 3,
+		depth = 150,
 		position = Vector3.new(600, 0, 0),
 		islandColor = Color3.fromRGB(235, 215, 150),
 		fish = {
@@ -60,6 +64,7 @@ local list: { Zone } = {
 		name = "Vulkanlagunen",
 		price = 10000,
 		multiplier = 10,
+		depth = 400,
 		position = Vector3.new(1200, 0, 0),
 		islandColor = Color3.fromRGB(60, 50, 50),
 		fish = {
@@ -76,6 +81,7 @@ local list: { Zone } = {
 		name = "Isfjorden",
 		price = 100000,
 		multiplier = 30,
+		depth = 800,
 		position = Vector3.new(1800, 0, 0),
 		islandColor = Color3.fromRGB(225, 240, 250),
 		fish = {
@@ -92,6 +98,7 @@ local list: { Zone } = {
 		name = "Avgrunden",
 		price = 1000000,
 		multiplier = 100,
+		depth = 2000,
 		position = Vector3.new(2400, 0, 0),
 		islandColor = Color3.fromRGB(40, 30, 70),
 		fish = {

@@ -104,7 +104,39 @@ return {
 		FirstMythical = 0,
 		AllZones = 0,
 		Rebirth = 0,
+		BossSlayer = 0,
 	} :: { [string]: number },
+
+	-- Upgrades: every rod and lure goes from level 1 to MaxLevel. The cost of
+	-- the next level is UpgradeCost[rarity] × UpgradeGrowth^(level - 1).
+	MaxLevel = 10,
+	UpgradeCost = { Common = 150, Rare = 500, Epic = 1800, Legendary = 7000, Mythical = 25000 } :: { [string]: number },
+	UpgradeGrowth = 1.7,
+
+	-- Depth: how far down a rod's line reaches (metres) at level 1, and how
+	-- much more each level adds (as a share of the base).
+	RodDepth = { Common = 30, Rare = 70, Epic = 150, Legendary = 300, Mythical = 600 } :: { [string]: number },
+	DepthPerLevel = 0.25,
+	-- Each rarity tier only lives below this share of the zone's depth.
+	FishDepthShare = { 0, 0.2, 0.4, 0.65, 0.85 },
+	-- Seconds the line takes to sink, on top of the bite wait, at full depth.
+	SinkSeconds = 2.5,
+
+	-- Boss damage per successful reel at level 1, and the gain per level.
+	RodPower = { Common = 10, Rare = 20, Epic = 40, Legendary = 80, Mythical = 160 } :: { [string]: number },
+	PowerPerLevel = 0.2,
+
+	-- Boss fish: one per zone, appearing in turn. Everyone who lands a hit
+	-- gets the reward when it is beaten.
+	BossEverySeconds = 6 * 60,
+	BossLifetimeSeconds = 4 * 60,
+	Bosses = {
+		Lake = { name = "Jättegäddan", hp = 150, reward = 3000 },
+		Reef = { name = "Hammarhajen", hp = 600, reward = 15000 },
+		Volcano = { name = "Magmavalen", hp = 2000, reward = 80000 },
+		Fjord = { name = "Isleviatanen", hp = 6000, reward = 400000 },
+		Abyss = { name = "Avgrundens öga", hp = 20000, reward = 2500000 },
+	} :: { [string]: { name: string, hp: number, reward: number } },
 
 	LeaderboardRefreshSeconds = 120,
 	AutosaveSeconds = 60,

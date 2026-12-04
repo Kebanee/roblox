@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Roll = require(ReplicatedStorage.Shared.Roll)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Fishing = require(script.Parent.Fishing)
@@ -94,6 +95,25 @@ local function equip(player: Player, itemId: unknown): ActionResult
 	return { ok = true }
 end
 
+local function upgrade(player: Player, itemId: unknown): ActionResult
+	local data = PlayerData.get(player)
+	if not data or typeof(itemId) ~= "string" or not data.owned[itemId] then
+		return { ok = false, reason = "Du äger inte den." }
+	end
+	local level = data.levels[itemId] or 1
+	local cost = Stats.upgradeCost(itemId, level)
+	if not cost then
+		return { ok = false, reason = "Redan på högsta nivån." }
+	end
+	if data.coins < cost then
+		return { ok = false, reason = `Du behöver {cost} mynt.` }
+	end
+	data.coins -= cost
+	data.levels[itemId] = level + 1
+	PlayerData.changed(player)
+	return { ok = true, reason = `Nivå {level + 1}!` }
+end
+
 local function unlockZone(player: Player, zoneId: unknown): ActionResult
 	local data = PlayerData.get(player)
 	if not data or typeof(zoneId) ~= "string" then
@@ -142,6 +162,7 @@ local Shop = {}
 function Shop.start()
 	Remotes.OpenChest.OnServerInvoke = openChest
 	Remotes.Equip.OnServerInvoke = equip
+	Remotes.Upgrade.OnServerInvoke = upgrade
 	Remotes.UnlockZone.OnServerInvoke = unlockZone
 	Remotes.Travel.OnServerInvoke = travel
 end

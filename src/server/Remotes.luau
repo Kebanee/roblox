@@ -32,6 +32,7 @@ local Remotes = {
 	Reel = fn("Reel"),
 	Rebirth = fn("Rebirth"),
 	RedeemCode = fn("RedeemCode"),
+	Upgrade = fn("Upgrade"),
 	StateChanged = event("StateChanged"),
 	-- Server to client: the fish bites now, click to hook it.
 	Bite = event("Bite"),

@@ -48,6 +48,8 @@ local function defaults(): State
 		receipts = {},
 		tutorialDone = false,
 		rebirths = 0,
+		levels = {},
+		bosses = {},
 		codes = {},
 		funnel = 0,
 		passes = {},
@@ -73,6 +75,17 @@ local function reconcile(saved: any): State
 	data.tutorialDone = saved.tutorialDone == true
 	data.rebirths = number(saved.rebirths, 0)
 	data.funnel = number(saved.funnel, 0)
+	for _, field in { "levels", "bosses" } do
+		local source = saved[field]
+		if typeof(source) == "table" then
+			local target = (data :: any)[field]
+			for key, value in source do
+				if typeof(key) == "string" and typeof(value) == "number" then
+					target[key] = value
+				end
+			end
+		end
+	end
 	if typeof(saved.codes) == "table" then
 		for code, used in saved.codes do
 			if typeof(code) == "string" and used == true then

@@ -24,6 +24,8 @@ export type State = {
 	receipts: { string }, -- recent Robux purchase ids, so none is granted twice
 	tutorialDone: boolean,
 	rebirths: number,
+	levels: { [string]: number }, -- upgrade level per item id (missing = 1)
+	bosses: { [string]: number }, -- bosses beaten per zone id
 	codes: { [string]: boolean }, -- redeemed codes
 	funnel: number, -- highest onboarding step logged to analytics
 
@@ -37,6 +39,11 @@ export type CastResult = {
 	reason: string?,
 	-- Where the bobber lands.
 	target: Vector3?,
+	-- How deep the line goes (metres) and how long it takes to sink.
+	depth: number?,
+	sinkSeconds: number?,
+	-- A boss is in this zone: the cast goes for it.
+	boss: string?,
 }
 
 export type CatchResult = {
@@ -49,7 +56,10 @@ export type CatchResult = {
 	newFish: boolean?,
 	bonus: number?,
 	-- Set when the hook worked and the reeling minigame should start.
-	reel: { tier: number, zone: number }?,
+	reel: { tier: number, zone: number, boss: boolean? }?,
+	-- Set when a reel hit a boss instead of landing a fish.
+	bossHit: number?,
+	bossName: string?,
 }
 
 export type ChestResult = {

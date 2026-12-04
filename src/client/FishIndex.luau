@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local State = require(script.Parent.State)
 local ItemView = require(script.Parent.ItemView)
@@ -103,7 +104,7 @@ function FishIndex.build(): Frame
 				else
 					cell.name.Text = "???"
 					cell.name.TextColor3 = Ui.Colors.Muted
-					cell.count.Text = tier.label
+					cell.count.Text = `{tier.label} · {Stats.fishDepth(zone, tier.tier)} m`
 				end
 			end
 			headers[zone.id].Text = `{zone.name}  {found}/{#zone.fish}`

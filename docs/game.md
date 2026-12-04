@@ -51,6 +51,27 @@ Varje zon är en egen ö med vatten runt. Du kan bara fiska i en zon du har lås
 
 Varje zon har egna fiskar, en eller två per raritet. En fångad fisk är värd: fiskens grundvärde × zonens multiplikator × betets värdebonus × storlek (0,8–1,5) × myntbonusar (VIP, vänner).
 
+## Djup
+
+- Varje zon har ett maxdjup: Startsjön 50 m, Korallrevet 150 m, Vulkanlagunen 400 m, Isfjorden 800 m, Avgrunden 2 000 m.
+- Linan sjunker så djupt som spöet når (högst zonens djup). Det tar upp till 2,5 sekunder extra, och en djupmätare visar hur långt ner kroken är medan vattnet mörknar.
+- Sällsyntare fiskar lever djupare: Rare under 20 %, Epic under 40 %, Legendary under 65 % och Mythical under 85 % av zonens djup. Når inte linan dit kan de inte nappa.
+- Fiskeindexet visar på vilket djup varje okänd art finns.
+
+## Uppgraderingar
+
+- Varje spö och bete har nivå 1–10, och du uppgraderar i förrådet för mynt.
+- Spön: +25 % djup, +20 % kraft, +5 % tur och 3 % snabbare napp per nivå.
+- Beten: +4 % tur och +8 % värde per nivå.
+- Priset växer 1,7× per nivå och beror på raritet. Allt går att ställa in i Config.
+
+## Bossfiskar
+
+- Var 6:e minut dyker en jättefisk upp i en zon där det finns spelare. Den simmar runt ön med en livsmätare, och en banner högst upp visar namn, liv och tid kvar.
+- Så länge bossen är i zonen träffar varje lyckad vevning den i stället för att ge en fisk. Vevningen är lika svår som för en Mythical. Skadan är spöets kraft.
+- Besegras bossen får alla som träffat den hela belöningen. Annars simmar den iväg efter 4 minuter.
+- Bossar: Jättegäddan, Hammarhajen, Magmavalen, Isleviatanen och Avgrundens öga.
+
 ## Spön och beten
 
 - **Spö:** *fart* (kortare väntan på napp) och *tur* (högre chans på sällsynta fiskar).
@@ -123,6 +144,11 @@ Tills första fisken är fångad visar en rad längst ner vad man ska göra: ta 
 ## Mobil
 
 Hela gränssnittet skalas efter skärmen (utgår från 1280×720). Vevning fungerar med fingret, och alla stånd har knappar på skärmen.
+
+## Känsla
+
+- Varje zon har egen dimma och färgton som tonar in när du kommer dit: varm turkos vid revet, röd dis vid vulkanen, vit dimma i fjorden och lila mörker i Avgrunden.
+- Kameran skakar vid napp, vid stora fångster och vid bossträffar. Legendary- och Mythical-fångster och bossträffar blixtrar till på skärmen.
 
 ## Grafik
 
