@@ -14,6 +14,7 @@ local ItemModels = require(ReplicatedStorage.Shared.ItemModels)
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local CatchPopup = require(script.Parent.CatchPopup)
+local Reel = require(script.Parent.Reel)
 local Ui = require(script.Parent.Ui)
 
 local TOOL_NAME = "Fiskespö"
@@ -28,6 +29,7 @@ local hookRemote = remotes:WaitForChild("Hook") :: RemoteFunction
 local biteEvent = remotes:WaitForChild("Bite") :: RemoteEvent
 local endedEvent = remotes:WaitForChild("CastEnded") :: RemoteEvent
 local caughtEvent = remotes:WaitForChild("Caught") :: RemoteEvent
+local reelRemote = remotes:WaitForChild("Reel") :: RemoteFunction
 
 local rng = Random.new()
 
@@ -134,7 +136,7 @@ local function animate(part: BasePart, from: Vector3, target: Vector3)
 		end
 
 		local dip = math.sin(now * 2.5) * 0.08
-		if phase == "bite" then
+		if phase == "bite" or phase == "reeling" then
 			-- Pulled under and jerking.
 			dip = -0.9 + math.sin(now * 25) * 0.15
 		elseif phase == "waiting" then
@@ -219,6 +221,21 @@ local function hookFish(tool: Tool)
 	swing(tool)
 	local at = if bobber then bobber.Position else nil
 	local result: Types.CatchResult = hookRemote:InvokeServer()
+	local reel = result.reel
+	if result.ok and reel then
+		-- Hooked: reel it in. The bobber keeps jerking meanwhile.
+		phase = "reeling"
+		if alert then
+			alert:Destroy()
+			alert = nil
+		end
+		local won = Reel.play(reel.tier, reel.zone)
+		if won == nil then
+			return -- the cast was cancelled (rod put away, or the server ended it)
+		end
+		at = if bobber then bobber.Position else at
+		result = reelRemote:InvokeServer(won)
+	end
 	stopVisuals()
 	phase = "idle"
 	if not result.ok then
@@ -294,6 +311,7 @@ function Rod.start()
 	end)
 
 	endedEvent.OnClientEvent:Connect(function(reason: string)
+		Reel.cancel()
 		stopVisuals()
 		phase = "idle"
 		Ui.toast(reason, Ui.Colors.Muted)

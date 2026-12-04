@@ -23,6 +23,9 @@ export type State = {
 	boostUntil: number, -- unix time when the luck boost ends
 	receipts: { string }, -- recent Robux purchase ids, so none is granted twice
 	tutorialDone: boolean,
+	rebirths: number,
+	codes: { [string]: boolean }, -- redeemed codes
+	funnel: number, -- highest onboarding step logged to analytics
 
 	-- Session fields, not saved.
 	passes: { [string]: boolean },
@@ -45,6 +48,8 @@ export type CatchResult = {
 	size: number?,
 	newFish: boolean?,
 	bonus: number?,
+	-- Set when the hook worked and the reeling minigame should start.
+	reel: { tier: number, zone: number }?,
 }
 
 export type ChestResult = {

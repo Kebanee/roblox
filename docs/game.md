@@ -8,9 +8,10 @@ Ett fiskespel med flera zoner. Du fiskar och får mynt och poäng efter vad du f
 
 1. Utrusta spöet (verktyget i hotbaren) och klicka för att kasta.
 2. Vänta tills fisken nappar. Hur lång tid det tar beror på spöet.
-3. Klicka när fisken nappar på riktigt för att få upp den.
-4. Fisken fångas: du får **mynt** (att spendera) och lika många **poäng** (sparas, syns på topplistan).
-5. Köp kistor och nya zoner för mynten, och fiska bättre.
+3. Klicka när fisken nappar på riktigt för att sätta kroken.
+4. Veva in fisken i minispelet.
+5. Fisken fångas: du får **mynt** (att spendera) och lika många **poäng** (sparas, syns på topplistan).
+6. Köp kistor och nya zoner för mynten, fiska bättre, och återföds när du nått Avgrunden.
 
 ## Ett kast
 
@@ -18,6 +19,9 @@ Ett fiskespel med flera zoner. Du fiskar och får mynt och poäng efter vad du f
 - Medan du väntar guppar flötet. Ibland nafsar en fisk: flötet rycker till och det plaskar lite. Det är inte ett napp.
 - När fisken nappar dras flötet ner och ryckar, ett gult **!** syns och det plaskar mer. Du har 1,2 sekunder (`HookWindow`) på dig att klicka.
 - Klickar du för tidigt simmar fisken iväg. Klickar du för sent sliter den sig. I båda fallen är kastet över.
+- **Vevning:** när kroken sitter avgörs vilken fisk det är, och ett minispel startar. En fisk rör sig fram och tillbaka på en stapel. Håll inne (mus, finger eller mellanslag) för att flytta det gröna fältet åt höger. Släpper du glider det tillbaka. Så länge fisken är i fältet fylls en mätare, annars töms den. Full mätare: fisken är din. Tom: den slet sig.
+- Sällsyntare fiskar rör sig snabbare och oftare. Snabbare spön ger ett bredare grönt fält. Allt går att ställa in under `Reel…` i Config.
+- Med Autofiske hoppas minispelet över.
 - Vid fångst hoppar ett klot i fiskens raritetsfärg upp ur vattnet till dig.
 - Lägger du undan spöet avbryts kastet.
 
@@ -81,6 +85,14 @@ Varje zon har egna fiskar, en eller två per raritet. En fångad fisk är värd:
 - **Utrop:** Legendary- och Mythical-fångster visas för alla i servern.
 - **Topplista:** en tavla vid spawn med de 10 med flest poäng i hela spelet.
 
+## Återfödelse
+
+När Avgrunden är upplåst och du har 5 miljoner mynt kan du återfödas (i zon-menyn). Du förlorar mynt och zoner men behåller spön, beten, index och poäng, och får +50 % mynt för alltid per återfödelse. Hela servern får veta det.
+
+## Koder
+
+Koder skrivs in i Butik. Varje kod kan användas en gång per spelare. Lanseringskoder: `LANSERING` (1 000 mynt) och `FISKEON` (500 mynt + 10 min turboost). Koder läggs till och tas bort i `Codes` i Config.
+
 ## Robux
 
 Allt säljs i **Butik**. Inget kan köpas som ger slumpade saker: kistorna köps bara för mynt.
@@ -107,6 +119,10 @@ Tills första fisken är fångad visar en rad längst ner vad man ska göra: ta 
 - Fiskar hoppar ibland ur vattnet runt ön.
 - **Startön:** marknadsstånd för Kistor, Butik och Båtresor (öppnar menyerna), en studsmatta, en lägereld med bänkar, en topplista och Gamle Gösta som ger tips.
 - **Skattkistor:** dyker upp på varje ö var 2,5 minut. Den första som öppnar en får 300 mynt × zonens multiplikator, och hela servern får veta det.
+
+## Mobil
+
+Hela gränssnittet skalas efter skärmen (utgår från 1280×720). Vevning fungerar med fingret, och alla stånd har knappar på skärmen.
 
 ## Grafik
 

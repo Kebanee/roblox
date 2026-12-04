@@ -2,6 +2,7 @@
 -- Small helpers for building the interface in code.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Ui = {}
 
@@ -93,6 +94,31 @@ local screen: ScreenGui = Ui.new("ScreenGui", {
 	Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 })
 Ui.Screen = screen
+
+-- Scale the whole interface to the screen, so it fits phones and big monitors.
+-- The layout is designed for 1280×720.
+do
+	local scale = Instance.new("UIScale")
+	scale.Parent = screen
+	local function fit()
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local size = camera.ViewportSize
+		scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1.25)
+	end
+	fit()
+	local function watch()
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+			fit()
+		end
+	end
+	watch()
+	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
+end
 
 -- Panels: only one is open at a time.
 local panels: { Frame } = {}

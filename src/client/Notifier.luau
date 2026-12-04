@@ -104,6 +104,12 @@ function Notifier.start()
 				if state.passes.Lucky then
 					table.insert(lines, `Turpass: +{math.round(Config.LuckyPassLuck * 100)} % tur`)
 				end
+				if state.rebirths > 0 then
+					table.insert(
+						lines,
+						`Återfödd {state.rebirths}: +{math.round(state.rebirths * Config.RebirthCoinBonus * 100)} % mynt`
+					)
+				end
 				local friends = math.min(state.friends, Config.FriendBonusMax)
 				if friends > 0 then
 					table.insert(lines, `Vänner: +{math.round(friends * Config.FriendBonusPerFriend * 100)} % mynt`)

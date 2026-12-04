@@ -6,10 +6,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Products = require(ReplicatedStorage.Shared.Products)
+local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
+local redeemRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RedeemCode") :: RemoteFunction
 
 local function priceText(id: number, infoType: Enum.InfoType): string
 	if id == 0 then
@@ -79,6 +81,40 @@ function RobuxShop.build(): Frame
 		ScrollBarThickness = 6,
 		Parent = panel.content,
 	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	-- Codes (shared on social media) go first: free things draw players in.
+	heading(list, "Har du en kod?", -2)
+	local codeRow: Frame = Ui.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 46),
+		BackgroundTransparency = 1,
+		LayoutOrder = -1,
+		Parent = list,
+	})
+	local codeBox: TextBox = Ui.new("TextBox", {
+		Size = UDim2.fromScale(0.68, 1),
+		BackgroundColor3 = Ui.Colors.Card,
+		TextColor3 = Ui.Colors.Text,
+		PlaceholderText = "Skriv koden här",
+		PlaceholderColor3 = Ui.Colors.Muted,
+		Text = "",
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+		ClearTextOnFocus = false,
+		Parent = codeRow,
+	}, { Ui.corner(8), Ui.padding(8) })
+	local redeem = Ui.button("Lös in", Ui.Colors.Accent, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromScale(0.28, 1),
+		Parent = codeRow,
+	})
+	redeem.Activated:Connect(function()
+		local answer: Types.ActionResult = redeemRemote:InvokeServer(codeBox.Text)
+		Ui.toast(answer.reason or "", if answer.ok then Ui.Colors.Gold else Ui.Colors.Bad)
+		if answer.ok then
+			codeBox.Text = ""
+		end
+	end)
 
 	heading(list, "Spelpass – köp en gång, gäller för alltid", 0)
 	local passButtons: { [string]: TextButton } = {}

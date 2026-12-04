@@ -47,6 +47,9 @@ local function defaults(): State
 		boostUntil = 0,
 		receipts = {},
 		tutorialDone = false,
+		rebirths = 0,
+		codes = {},
+		funnel = 0,
 		passes = {},
 		friends = 0,
 	}
@@ -68,6 +71,15 @@ local function reconcile(saved: any): State
 	data.lastDaily = number(saved.lastDaily, 0)
 	data.boostUntil = number(saved.boostUntil, 0)
 	data.tutorialDone = saved.tutorialDone == true
+	data.rebirths = number(saved.rebirths, 0)
+	data.funnel = number(saved.funnel, 0)
+	if typeof(saved.codes) == "table" then
+		for code, used in saved.codes do
+			if typeof(code) == "string" and used == true then
+				data.codes[code] = true
+			end
+		end
+	end
 	if typeof(saved.owned) == "table" then
 		for id, has in saved.owned do
 			if typeof(id) == "string" and has == true and Items.ById[id] then

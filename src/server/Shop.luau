@@ -10,6 +10,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Fishing = require(script.Parent.Fishing)
 local PlayerData = require(script.Parent.PlayerData)
+local Progression = require(script.Parent.Progression)
 local Remotes = require(script.Parent.Remotes)
 local World = require(script.Parent.World)
 
@@ -68,6 +69,7 @@ local function openChest(player: Player, chestId: unknown): ChestResult
 		opening[player] = nil
 	end)
 
+	Progression.step(player, data, "FirstChest")
 	return { ok = true, itemId = item.id, duplicate = duplicate, refund = refund }
 end
 
@@ -110,6 +112,14 @@ local function unlockZone(player: Player, zoneId: unknown): ActionResult
 	data.coins -= zone.price
 	data.zones[zoneId] = true
 	PlayerData.changed(player)
+	Progression.step(player, data, "FirstZone")
+	local all = true
+	for _, z in Zones.List do
+		all = all and data.zones[z.id] == true
+	end
+	if all then
+		Progression.badge(player, "AllZones")
+	end
 	return { ok = true }
 end
 

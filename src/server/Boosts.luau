@@ -14,7 +14,9 @@ type State = Types.State
 local Boosts = {}
 
 function Boosts.coinMultiplier(data: State): number
-	local multiplier = 1 + math.min(data.friends, Config.FriendBonusMax) * Config.FriendBonusPerFriend
+	local multiplier = 1
+		+ math.min(data.friends, Config.FriendBonusMax) * Config.FriendBonusPerFriend
+		+ data.rebirths * Config.RebirthCoinBonus
 	if data.passes.VIP then
 		multiplier *= Config.VipCoinMultiplier
 	end

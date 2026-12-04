@@ -18,9 +18,9 @@ På create.roblox.com → ditt spel → Monetization:
 
 Köp i Studio är testköp och kostar inga Robux.
 
-## 3. Sätt tillbaka priserna på kistorna
+## 3. Skapa badges
 
-I `src/shared/Config.luau` är `Chests` gratis för testning. Sätt `price` till 500 och 400.
+Creator Hub → ditt spel → Associated Items → Badges. Skapa fyra: Välkommen, Första Mythical, Alla zoner och Återfödd. Klistra in id:na under `Badges` i `src/shared/Config.luau`. Att skapa badges kan kosta Robux; spelet fungerar utan dem.
 
 ## 4. Det som påverkar om spelet hittas
 
@@ -32,8 +32,23 @@ Roblox rekommenderar spel som folk stannar länge i, kommer tillbaka till och sp
 - **Uppdateringar:** släpp något nytt regelbundet (zon, event, fisk). Det ger återkommande spelare.
 - **Analytics:** följ retention (dag 1 och dag 7) och sessionslängd i Creator Hub, och ändra där spelare slutar.
 
-## 5. Testa innan
+## 5. Lanseringsdagen
 
-- Spela igenom med en ny spelare: får du första fisken inom en minut?
+- **Koder:** dela `LANSERING` och `FISKEON` där du lägger ut spelet. Byt till nya koder vid varje uppdatering.
+- **Analytics → Onboarding funnel:** visar hur många som går med, kastar, fångar, öppnar en kista och låser upp en zon. Där det tappar mest är det du ska fixa först.
+- **Ändra siffror utan ny kod:** kistpriser, odds, vevningens svårighet och belöningar ligger i `Config.luau`.
+- **Annonser:** Roblox egna annonser (Ads Manager) och sponsrade spel ger de första spelarna. Börja litet och se vad det ger i retention.
+
+## 6. Kända begränsningar
+
+- **Data kan i sällsynta fall skrivas över** om en spelare byter server väldigt snabbt (ingen sessionslåsning). Bör fixas innan spelet växer.
+- **Vevningen avgörs på klienten.** Servern kontrollerar tiden, men en fuskare kan vinna varje gång. Vanligt i den här sortens spel; kan skärpas senare.
+- **Inga ljud eller musik.** Lägg till ljud från Creator Store (Toolbox → Audio) och klistra in deras id:n.
+- **Ikon och miniatyrer saknas** och påverkar mest av allt hur många som klickar på spelet.
+
+## 7. Testa innan
+
+- Spela igenom med en ny spelare: får du första fisken inom en minut? Klarar du vevningen?
+- Testa på mobil: Test → Device Emulator i Studio, välj en telefon.
 - Testa varje köp i Studio med riktiga id:n.
 - Testa med flera spelare (Test → Clients and Servers) för vänbonus och utrop.

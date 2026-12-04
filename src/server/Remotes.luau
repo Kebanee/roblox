@@ -29,6 +29,9 @@ local Remotes = {
 	Travel = fn("Travel"),
 	ClaimDaily = fn("ClaimDaily"),
 	ClaimQuest = fn("ClaimQuest"),
+	Reel = fn("Reel"),
+	Rebirth = fn("Rebirth"),
+	RedeemCode = fn("RedeemCode"),
 	StateChanged = event("StateChanged"),
 	-- Server to client: the fish bites now, click to hook it.
 	Bite = event("Bite"),

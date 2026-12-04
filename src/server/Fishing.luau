@@ -16,6 +16,7 @@ local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local Boosts = require(script.Parent.Boosts)
 local PlayerData = require(script.Parent.PlayerData)
+local Progression = require(script.Parent.Progression)
 local Remotes = require(script.Parent.Remotes)
 local Rewards = require(script.Parent.Rewards)
 local World = require(script.Parent.World)
@@ -35,7 +36,11 @@ type Cast = {
 	zone: Zones.Zone,
 	luck: number,
 	valueBonus: number,
+	rodSpeed: number,
 	biteTime: number?,
+	-- Set once hooked: the fish's rarity is decided, the reeling minigame runs.
+	rarity: string?,
+	reelStart: number?,
 }
 
 local rng = Random.new()
@@ -200,7 +205,9 @@ local function cast(player: Player): CastResult
 		zone = zone,
 		luck = rod.luck + (if lure then lure.luck else 0),
 		valueBonus = if lure then lure.value else 1,
+		rodSpeed = rod.speed,
 	}
+	Progression.step(player, data, "FirstCast")
 
 	local wait = rng:NextNumber(Config.BiteTimeMin, Config.BiteTimeMax) * rod.speed
 	task.delay(wait, function()
@@ -222,7 +229,7 @@ local function cast(player: Player): CastResult
 		end
 		task.delay(Config.HookWindow + LATENCY_GRACE, function()
 			local still = casts[player]
-			if still and still.token == token then
+			if still and still.token == token and not still.reelStart then
 				endCast(player, "Fisken slet sig loss. Klicka snabbare när den nappar!")
 			end
 		end)
@@ -241,11 +248,48 @@ local function hook(player: Player): CatchResult
 		endCast(player)
 		return { ok = false, reason = "För tidigt! Fisken simmade iväg." }
 	end
+	if active.reelStart then
+		return { ok = false, reason = "Veva in fisken!" }
+	end
 	if os.clock() - biteTime > Config.HookWindow + LATENCY_GRACE then
 		endCast(player)
 		return { ok = false, reason = "För sent! Fisken slet sig loss." }
 	end
+	local data = PlayerData.get(player)
+	if not data then
+		endCast(player)
+		return { ok = false, reason = "Ingen data." }
+	end
+
+	-- Hooked: decide the fish now so the minigame can be as hard as the fish is rare.
+	local rarity = Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
+	active.rarity = rarity
+	active.reelStart = os.clock()
+	-- Faster rods (lower speed) give a wider catch zone.
+	local rodBonus = math.clamp((1 - active.rodSpeed) / 0.65, 0, 1)
+	return {
+		ok = true,
+		reel = {
+			tier = Rarity.ByName[rarity].tier,
+			zone = Config.ReelZoneBase + rodBonus * Config.ReelZoneFromRod,
+		},
+	}
+end
+
+-- The client says whether the reeling minigame was won.
+local function reel(player: Player, won: unknown): CatchResult
+	local active = casts[player]
+	if not active or not active.reelStart then
+		return { ok = false, reason = "Du vevar inte just nu." }
+	end
+	local elapsed = os.clock() - active.reelStart
 	endCast(player)
+	if won ~= true then
+		return { ok = false, reason = "Fisken slet sig loss! Håll den i det gröna fältet." }
+	end
+	if elapsed < Config.ReelMinSeconds or elapsed > Config.ReelMaxSeconds then
+		return { ok = false, reason = "Fisken slet sig loss!" }
+	end
 	return land(player, active)
 end
 
@@ -256,7 +300,7 @@ function land(player: Player, active: Cast): CatchResult
 		return { ok = false, reason = "Ingen data." }
 	end
 	local zone = active.zone
-	local rarity = Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
+	local rarity = active.rarity or Roll.weighted(Roll.fishWeights(Boosts.luck(data, active.luck)), rng)
 	local candidates = {}
 	for _, fish in zone.fish do
 		if fish.rarity == rarity then
@@ -291,6 +335,10 @@ function land(player: Player, active: Cast): CatchResult
 	Rewards.progress(data, "coins", coins)
 	PlayerData.changed(player)
 
+	Progression.step(player, data, "FirstCatch")
+	if tier.name == "Mythical" then
+		Progression.badge(player, "FirstMythical")
+	end
 	if tier.tier >= Config.AnnounceTier then
 		Remotes.Announce:FireAllClients(`{player.DisplayName} fångade {fish.name} ({tier.label})!`, fish.rarity)
 	end
@@ -309,6 +357,7 @@ end
 function Fishing.start()
 	Remotes.Cast.OnServerInvoke = cast
 	Remotes.Hook.OnServerInvoke = hook
+	Remotes.Reel.OnServerInvoke = reel
 	PlayerData.onLoaded(function(player)
 		Fishing.refreshRod(player)
 	end)

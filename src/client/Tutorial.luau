@@ -37,6 +37,8 @@ function Tutorial.start()
 				text = "Vänta … klicka INTE när det bara nafsar. Vänta på !"
 			elseif phase == "bite" then
 				text = "KLICKA NU!"
+			elseif phase == "reeling" then
+				text = "Håll inne så att fisken stannar i det gröna fältet!"
 			else
 				text = ""
 			end
