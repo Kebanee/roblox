@@ -39,7 +39,7 @@ local function buildBoard(): { TextLabel }
 	board.Anchored = true
 	board.Size = Vector3.new(14, 12, 0.5)
 	-- Behind the spawn, facing it.
-	board.CFrame = CFrame.lookAt(Vector3.new(0, 10, -26), Vector3.new(0, 10, 0))
+	board.CFrame = CFrame.lookAt(Vector3.new(0, 11, -26), Vector3.new(0, 11, 0))
 	board.Color = Color3.fromRGB(28, 36, 52)
 	board.Material = Enum.Material.SmoothPlastic
 

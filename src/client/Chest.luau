@@ -9,6 +9,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ItemView = require(script.Parent.ItemView)
 local Ui = require(script.Parent.Ui)
 
 local openRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("OpenChest") :: RemoteFunction
@@ -35,7 +36,13 @@ end
 
 local function card(item: Items.Item): Frame
 	local tier = Rarity.ByName[item.rarity]
-	return Ui.itemCard(item.name, `{tier.label} {KIND_LABEL[item.kind]}`, tier.color, UDim2.fromOffset(CARD_WIDTH, 110))
+	return Ui.itemCard(
+		item.name,
+		`{tier.label} {KIND_LABEL[item.kind]}`,
+		tier.color,
+		UDim2.fromOffset(CARD_WIDTH, 110),
+		ItemView.item(item.id)
+	)
 end
 
 local Chest = {}
@@ -161,6 +168,7 @@ function Chest.build(): Frame
 
 		-- Fresh strip: random filler by the real odds, the server's pick at WINNER_INDEX.
 		strip:ClearAllChildren()
+		local winnerCard: Frame? = nil
 		for i = 1, CARD_COUNT do
 			local item = won
 			if i ~= WINNER_INDEX then
@@ -170,6 +178,9 @@ function Chest.build(): Frame
 			local c = card(item)
 			c.Position = UDim2.fromOffset((i - 1) * (CARD_WIDTH + GAP), 10)
 			c.Parent = strip
+			if i == WINNER_INDEX then
+				winnerCard = c
+			end
 		end
 		strip.Position = UDim2.fromOffset(0, 0)
 		result.Text = ""
@@ -185,6 +196,33 @@ function Chest.build(): Frame
 		)
 		tween:Play()
 		tween.Completed:Wait()
+
+		-- The winning card grows and glows; rarer wins glow longer.
+		if winnerCard then
+			local tierOfWin = Rarity.ByName[won.rarity]
+			local scale = Instance.new("UIScale")
+			scale.Parent = winnerCard
+			winnerCard.ZIndex = 4
+			TweenService
+				:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.12 })
+				:Play()
+			local stroke = winnerCard:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				TweenService
+					:Create(
+						stroke,
+						TweenInfo.new(
+							0.4,
+							Enum.EasingStyle.Sine,
+							Enum.EasingDirection.InOut,
+							2 + tierOfWin.tier * 2,
+							true
+						),
+						{ Thickness = 7 }
+					)
+					:Play()
+			end
+		end
 
 		local tier = Rarity.ByName[won.rarity]
 		result.TextColor3 = tier.color

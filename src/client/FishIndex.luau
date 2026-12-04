@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local State = require(script.Parent.State)
+local ItemView = require(script.Parent.ItemView)
 local Ui = require(script.Parent.Ui)
 
 local FishIndex = {}
@@ -21,7 +22,14 @@ function FishIndex.build(): Frame
 		Parent = panel.content,
 	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
-	type Cell = { name: TextLabel, count: TextLabel, stroke: UIStroke }
+	type Cell = {
+		frame: Frame,
+		name: TextLabel,
+		count: TextLabel,
+		stroke: UIStroke,
+		view: ViewportFrame?,
+		shown: boolean?,
+	}
 	local cells: { [string]: Cell } = {}
 	local headers: { [string]: TextLabel } = {}
 
@@ -41,7 +49,7 @@ function FishIndex.build(): Frame
 			Parent = list,
 		}, {
 			Ui.new("UIGridLayout", {
-				CellSize = UDim2.fromOffset(108, 70),
+				CellSize = UDim2.fromOffset(112, 118),
 				CellPadding = UDim2.fromOffset(6, 6),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
@@ -53,15 +61,16 @@ function FishIndex.build(): Frame
 				LayoutOrder = fishIndex,
 				Parent = grid,
 			}, { Ui.corner(8), Ui.padding(4), stroke })
-			local name = Ui.label({ Size = UDim2.fromScale(1, 0.55), Parent = frame })
+			local name =
+				Ui.label({ Size = UDim2.fromScale(1, 0.2), Position = UDim2.fromScale(0, 0.58), Parent = frame })
 			local count = Ui.label({
 				Font = Enum.Font.Gotham,
-				Size = UDim2.fromScale(1, 0.35),
-				Position = UDim2.fromScale(0, 0.62),
+				Size = UDim2.fromScale(1, 0.18),
+				Position = UDim2.fromScale(0, 0.8),
 				TextColor3 = Ui.Colors.Muted,
 				Parent = frame,
 			})
-			cells[`{zone.id}/{fish.name}`] = { name = name, count = count, stroke = stroke }
+			cells[`{zone.id}/{fish.name}`] = { frame = frame, name = name, count = count, stroke = stroke }
 		end
 	end
 
@@ -74,6 +83,18 @@ function FishIndex.build(): Frame
 				local cell = cells[key]
 				local tier = Rarity.ByName[fish.rarity]
 				cell.stroke.Color = tier.color
+				-- A coloured fish once caught, a black silhouette before.
+				local shown = caught ~= nil
+				if cell.shown ~= shown then
+					cell.shown = shown
+					if cell.view then
+						cell.view:Destroy()
+					end
+					local view = ItemView.fish(fish.rarity, not shown, shown and tier.tier >= 3)
+					view.Size = UDim2.fromScale(1, 0.56)
+					view.Parent = cell.frame
+					cell.view = view
+				end
 				if caught then
 					found += 1
 					cell.name.Text = fish.name

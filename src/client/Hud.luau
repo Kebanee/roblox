@@ -2,6 +2,7 @@
 -- Coins and points in the corner, and the buttons that open the panels.
 -- Buttons show a "!" when something is waiting there.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
@@ -33,9 +34,19 @@ function Hud.build(entries: { Entry })
 		Font = Enum.Font.Gotham,
 		Parent = stats,
 	})
+	-- The coin count rolls up to its new value and the label bumps.
+	local shown = Instance.new("NumberValue")
+	shown.Changed:Connect(function(value)
+		coins.Text = `{math.floor(value)} mynt`
+	end)
+	local bump: UIScale = Ui.new("UIScale", { Parent = coins })
 	State.observe(function(state)
-		coins.Text = `{state.coins} mynt`
 		points.Text = `{state.points} poäng`
+		if state.coins > shown.Value then
+			bump.Scale = 1.2
+			TweenService:Create(bump, TweenInfo.new(0.3), { Scale = 1 }):Play()
+		end
+		TweenService:Create(shown, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { Value = state.coins }):Play()
 	end)
 
 	local buttons: Frame = Ui.new("Frame", {

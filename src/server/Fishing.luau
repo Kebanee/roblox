@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ItemModels = require(ReplicatedStorage.Shared.ItemModels)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -53,39 +54,68 @@ local function endCast(player: Player, reason: string?)
 	end
 end
 
+-- The rod tool looks like the player's equipped rod.
 local function makeRod(player: Player): Tool
+	local data = PlayerData.get(player)
+	local rodId = if data then data.rod else Config.StartRod
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.CanBeDropped = false
 	tool.ToolTip = "Klicka för att kasta, klicka igen när fisken nappar"
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.3, 0.3, 7)
-	handle.Color = Color3.fromRGB(120, 80, 40)
-	handle.Material = Enum.Material.Wood
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
-	-- The line runs from here to the bobber.
-	local tip = Instance.new("Attachment")
-	tip.Name = "Tip"
-	tip.Position = Vector3.new(0, 0, -3.5)
-	tip.Parent = handle
-	-- Hold it near one end, tip up and forward.
-	tool.Grip = CFrame.new(0, 0, 2.5) * CFrame.Angles(math.rad(-30), 0, 0)
+	tool:SetAttribute("Rod", rodId)
+	local model = ItemModels.rod(rodId)
+	for _, child in model:GetChildren() do
+		child.Parent = tool
+	end
+	model:Destroy()
+	-- Hold it at the grip, tip up and forward.
+	tool.Grip = CFrame.new(0, 0, 2.4) * CFrame.Angles(math.rad(-30), 0, 0)
 	tool.Unequipped:Connect(function()
 		endCast(player, "Du lade undan spöet.")
 	end)
 	return tool
 end
 
+local function findRod(player: Player): Tool?
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = (character and character:FindFirstChild(TOOL_NAME))
+		or (backpack and backpack:FindFirstChild(TOOL_NAME))
+	return if tool and tool:IsA("Tool") then tool else nil
+end
+
 local function giveRod(player: Player)
 	local backpack = player:WaitForChild("Backpack")
-	local character = player.Character
-	if backpack:FindFirstChild(TOOL_NAME) or (character and character:FindFirstChild(TOOL_NAME)) then
+	if findRod(player) then
 		return
 	end
 	makeRod(player).Parent = backpack
+end
+
+local Fishing = {}
+
+-- Swaps the rod tool for one that matches the equipped rod, keeping it in hand if it was.
+function Fishing.refreshRod(player: Player)
+	local data = PlayerData.get(player)
+	local old = findRod(player)
+	if not data or (old and old:GetAttribute("Rod") == data.rod) then
+		return
+	end
+	local character = player.Character
+	local wasHeld = old ~= nil and character ~= nil and old.Parent == character
+	if old then
+		old:Destroy()
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	local tool = makeRod(player)
+	tool.Parent = backpack
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if wasHeld and humanoid then
+		humanoid:EquipTool(tool)
+	end
 end
 
 -- The bobber and the line to the rod tip. Everyone sees them; the owner's
@@ -276,11 +306,12 @@ function land(player: Player, active: Cast): CatchResult
 	}
 end
 
-local Fishing = {}
-
 function Fishing.start()
 	Remotes.Cast.OnServerInvoke = cast
 	Remotes.Hook.OnServerInvoke = hook
+	PlayerData.onLoaded(function(player)
+		Fishing.refreshRod(player)
+	end)
 
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function()

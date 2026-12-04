@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local ItemModels = require(ReplicatedStorage.Shared.ItemModels)
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
+local CatchPopup = require(script.Parent.CatchPopup)
 local Ui = require(script.Parent.Ui)
 
 local TOOL_NAME = "Fiskespö"
@@ -149,30 +151,22 @@ local function animate(part: BasePart, from: Vector3, target: Vector3)
 	end)
 end
 
--- A ball in the fish's rarity colour jumps from the water to the player.
+-- The caught fish jumps from the water up to the player, wriggling.
 local function catchEffect(from: Vector3, rarity: Rarity.Tier)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head") :: BasePart?
 	if not head then
 		return
 	end
-	local fish = Instance.new("Part")
-	fish.Shape = Enum.PartType.Ball
-	fish.Size = Vector3.new(1.2, 1.2, 1.2)
-	fish.Color = rarity.color
-	fish.Material = Enum.Material.Neon
-	fish.Anchored = true
-	fish.CanCollide = false
-	fish.CanQuery = false
+	local fish = ItemModels.anchor(ItemModels.fish(rarity.name))
 	fish.Parent = Workspace
 	task.spawn(function()
 		local start = os.clock()
-		local duration = 0.7
+		local duration = 0.8
 		while os.clock() - start < duration do
 			local a = (os.clock() - start) / duration
-			local to = head.Position
-			fish.CFrame = CFrame.new(from:Lerp(to, a) + Vector3.new(0, math.sin(a * math.pi) * 8, 0))
-				* CFrame.Angles(0, a * 12, a * 6)
+			local pos = from:Lerp(head.Position, a) + Vector3.new(0, math.sin(a * math.pi) * 9, 0)
+			fish:PivotTo(CFrame.new(pos) * CFrame.Angles(0, a * 8, math.sin(a * 30) * 0.5))
 			RunService.RenderStepped:Wait()
 		end
 		fish:Destroy()
@@ -216,11 +210,7 @@ local function showCatch(result: Types.CatchResult, at: Vector3?)
 	if at then
 		catchEffect(at, tier)
 	end
-	local size = string.format("%.1f", result.size or 1)
-	Ui.toast(`{tier.label}: {result.fish} ({size}×)  +{result.coins} mynt`, tier.color, 3.5)
-	if result.newFish then
-		Ui.toast(`Ny art i fiskeindexet! +{result.bonus} mynt`, Ui.Colors.Gold, 3.5)
-	end
+	CatchPopup.show(result)
 end
 
 local function hookFish(tool: Tool)

@@ -6,6 +6,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Types = require(ReplicatedStorage.Shared.Types)
 local State = require(script.Parent.State)
+local ItemView = require(script.Parent.ItemView)
 local Ui = require(script.Parent.Ui)
 
 local equipRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
@@ -31,13 +32,26 @@ function Inventory.build(): Frame
 		Parent = panel.content,
 	}, {
 		Ui.new("UIGridLayout", {
-			CellSize = UDim2.fromOffset(160, 150),
+			CellSize = UDim2.fromOffset(160, 196),
 			CellPadding = UDim2.fromOffset(10, 10),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 
+	-- Only rebuild when what you own or wear changes, not on every coin.
+	local lastKey = ""
 	local function render(state: Types.State)
+		local parts = { state.rod, state.lure }
+		for _, item in Items.List do
+			if state.owned[item.id] then
+				table.insert(parts, item.id)
+			end
+		end
+		local key = table.concat(parts, ",")
+		if key == lastKey then
+			return
+		end
+		lastKey = key
 		for _, child in list:GetChildren() do
 			if child:IsA("Frame") then
 				child:Destroy()
@@ -53,14 +67,20 @@ function Inventory.build(): Frame
 					LayoutOrder = kindOrder + (4 - tier.tier) * 10 + index,
 					Parent = list,
 				})
-				local c = Ui.itemCard(item.name, describe(item), tier.color, UDim2.new(1, 0, 0, 100))
+				local c = Ui.itemCard(
+					item.name,
+					describe(item),
+					tier.color,
+					UDim2.new(1, 0, 0, 148),
+					ItemView.item(item.id, true)
+				)
 				c.Parent = cell
 				local equipped = state.rod == item.id or state.lure == item.id
 				local button = Ui.button(
 					if equipped then "Utrustad" else "Utrusta",
 					if equipped then Ui.Colors.Good else Ui.Colors.Accent,
 					{
-						Position = UDim2.fromOffset(0, 108),
+						Position = UDim2.fromOffset(0, 154),
 						Size = UDim2.new(1, 0, 0, 38),
 						Parent = cell,
 					}

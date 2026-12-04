@@ -67,7 +67,23 @@ function Ui.button(text: string, color: Color3, props: { [string]: any }): TextB
 	for k, v in props do
 		all[k] = v
 	end
-	return Ui.new("TextButton", all, { Ui.corner(8), Ui.padding(6) })
+	local scale: UIScale = Ui.new("UIScale", {})
+	local button: TextButton = Ui.new("TextButton", all, { Ui.corner(8), Ui.padding(6), scale })
+	-- Grows a little under the mouse and squashes when pressed.
+	local quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	button.MouseEnter:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 1.06 }):Play()
+	end)
+	button.MouseLeave:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 1 }):Play()
+	end)
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 0.92 }):Play()
+	end)
+	button.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, quick, { Scale = 1.06 }):Play()
+	end)
+	return button
 end
 
 local screen: ScreenGui = Ui.new("ScreenGui", {
@@ -95,7 +111,12 @@ function Ui.panel(title: string, size: UDim2): Panel
 		BackgroundColor3 = Ui.Colors.Panel,
 		Visible = false,
 		Parent = screen,
-	}, { Ui.corner(14), Ui.padding(14) })
+	}, {
+		Ui.corner(14),
+		Ui.padding(14),
+		Ui.new("UIScale", {}),
+		Ui.new("UIStroke", { Color = Ui.Colors.Card, Thickness = 2 }),
+	})
 	Ui.label({
 		Text = title,
 		Size = UDim2.new(1, -50, 0, 32),
@@ -121,12 +142,31 @@ function Ui.panel(title: string, size: UDim2): Panel
 	return { frame = frame, content = content }
 end
 
-function Ui.toggle(frame: Frame)
-	local show = not frame.Visible
+-- Shows a panel with a little pop, closing any other.
+function Ui.open(frame: Frame)
 	for _, other in panels do
-		other.Visible = false
+		if other ~= frame then
+			other.Visible = false
+		end
 	end
-	frame.Visible = show
+	if frame.Visible then
+		return
+	end
+	frame.Visible = true
+	local scale = frame:FindFirstChildOfClass("UIScale")
+	if scale then
+		scale.Scale = 0.8
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+	end
+end
+
+function Ui.toggle(frame: Frame)
+	if frame.Visible then
+		frame.Visible = false
+	else
+		Ui.open(frame)
+	end
 end
 
 -- A message at the top of the screen that fades away.
@@ -157,23 +197,42 @@ function Ui.toast(text: string, color: Color3?, seconds: number?)
 	end)
 end
 
--- A card showing one rod or lure, framed in its rarity colour.
-function Ui.itemCard(name: string, sub: string, rarityColor: Color3, size: UDim2): Frame
-	return Ui.new("Frame", {
+-- A card showing one rod or lure, framed in its rarity colour, with an
+-- optional 3D preview on top.
+function Ui.itemCard(name: string, sub: string, rarityColor: Color3, size: UDim2, view: ViewportFrame?): Frame
+	local card: Frame = Ui.new("Frame", {
 		Size = size,
 		BackgroundColor3 = Ui.Colors.Card,
 	}, {
 		Ui.corner(8),
 		Ui.new("UIStroke", { Color = rarityColor, Thickness = 3 }),
-		Ui.label({ Text = name, Size = UDim2.new(1, -8, 0.5, 0), Position = UDim2.new(0, 4, 0.12, 0) }),
-		Ui.label({
-			Text = sub,
-			Font = Enum.Font.Gotham,
-			TextColor3 = rarityColor,
-			Size = UDim2.new(1, -8, 0.25, 0),
-			Position = UDim2.new(0, 4, 0.65, 0),
+		Ui.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Ui.Colors.Card, rarityColor:Lerp(Ui.Colors.Card, 0.6)),
 		}),
 	})
+	local nameTop, nameHeight, subTop = 0.12, 0.5, 0.65
+	if view then
+		view.Size = UDim2.new(1, -8, 0.58, 0)
+		view.Position = UDim2.fromOffset(4, 4)
+		view.Parent = card
+		nameTop, nameHeight, subTop = 0.6, 0.2, 0.8
+	end
+	Ui.label({
+		Text = name,
+		Size = UDim2.new(1, -8, nameHeight, 0),
+		Position = UDim2.new(0, 4, nameTop, 0),
+		Parent = card,
+	})
+	Ui.label({
+		Text = sub,
+		Font = Enum.Font.Gotham,
+		TextColor3 = rarityColor,
+		Size = UDim2.new(1, -8, if view then 0.16 else 0.25, 0),
+		Position = UDim2.new(0, 4, subTop, 0),
+		Parent = card,
+	})
+	return card
 end
 
 return Ui

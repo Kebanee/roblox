@@ -8,6 +8,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Zones = require(ReplicatedStorage.Shared.Zones)
+local Fishing = require(script.Parent.Fishing)
 local PlayerData = require(script.Parent.PlayerData)
 local Remotes = require(script.Parent.Remotes)
 local World = require(script.Parent.World)
@@ -85,6 +86,9 @@ local function equip(player: Player, itemId: unknown): ActionResult
 		data.lure = itemId
 	end
 	PlayerData.changed(player)
+	if item.kind == "Rod" then
+		Fishing.refreshRod(player)
+	end
 	return { ok = true }
 end
 

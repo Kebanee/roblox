@@ -99,7 +99,23 @@ Principer: allt som säljs syns tydligt med vad det gör och vad det kostar. Ing
 
 Tills första fisken är fångad visar en rad längst ner vad man ska göra: ta fram spöet, gå till kanten, vänta, klicka på !.
 
-## Kontroller
+## Världen
+
+- Varje ö har ett eget tema: gräs och granar (Startsjön), sand och palmer (Korallrevet), basalt och glödande lavastenar (Vulkanlagunen), snö och snöiga granar (Isfjorden), mörk sten och lysande kristaller (Avgrunden).
+- Varje ö har en brygga med lyktor att fiska från.
+- Dag och natt växlar var 12:e minut. Lyktor, lava och kristaller lyser på natten.
+- Fiskar hoppar ibland ur vattnet runt ön.
+- **Startön:** marknadsstånd för Kistor, Butik och Båtresor (öppnar menyerna), en studsmatta, en lägereld med bänkar, en topplista och Gamle Gösta som ger tips.
+- **Skattkistor:** dyker upp på varje ö var 2,5 minut. Den första som öppnar en får 300 mynt × zonens multiplikator, och hela servern får veta det.
+
+## Grafik
+
+- Alla spön, beten och fiskar är 3D-modeller byggda i koden (`ItemModels`). Inga bilder behöver laddas upp.
+- Samma modeller syns roterande i förrådet, kistrullningen, fiskeindexet och fångstrutan, och spöet i handen ser ut som det utrustade spöet.
+- Legendary- och Mythical-spön glittrar och lyser i spetsen.
+- Ljus: Future-belysning, atmosfär, bloom, solstrålar och lite mer färgmättnad (`default.project.json`).
+
+
 
 - Klicka med spöet för att kasta.
 - Klicka igen när fisken nappar.
